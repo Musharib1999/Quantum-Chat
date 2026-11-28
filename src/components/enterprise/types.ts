@@ -205,4 +205,8 @@ export interface ProjectRecord {
   workspace: WorkspaceState;
   /** Set when the project was opened from the Problem Library. */
   libraryRef?: LibraryReference | null;
+  /** True when only sidebar metadata is loaded; full data is fetched on demand. Never synced. */
+  isStub?: boolean;
+  /** Run count for stub projects (runs[] is empty until the full project loads). */
+  runsCount?: number;
 }

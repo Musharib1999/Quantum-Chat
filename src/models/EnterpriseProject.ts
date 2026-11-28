@@ -20,9 +20,5 @@ const EnterpriseProjectSchema = new mongoose.Schema(
 
 EnterpriseProjectSchema.index({ projectId: 1, userEmail: 1 }, { unique: true });
 
-if (mongoose.models && mongoose.models.EnterpriseProject) {
-  delete mongoose.models.EnterpriseProject;
-}
-
 export default mongoose.models.EnterpriseProject ||
   mongoose.model('EnterpriseProject', EnterpriseProjectSchema);

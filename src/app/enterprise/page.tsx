@@ -1,19 +1,39 @@
 "use client";
 
 import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import nextDynamic from "next/dynamic";
 import { EnterpriseHeader, HeaderActivityStatus } from "@/components/enterprise/EnterpriseHeader";
 import { EnterpriseHistorySidebar, ProjectEntry } from "@/components/enterprise/EnterpriseHistorySidebar";
 import { EnterpriseChatPane } from "@/components/enterprise/EnterpriseChatPane";
-import { EnterpriseWorkbench } from "@/components/enterprise/EnterpriseWorkbench";
-import { EnterpriseProblemLibrary } from "@/components/enterprise/EnterpriseProblemLibrary";
-import { EnterpriseNewProjectModal } from "@/components/enterprise/EnterpriseNewProjectModal";
 import type { LibraryDetail } from "@/lib/problemLibrary";
-import { DeploySolutionModal } from "@/components/optimization/DeploySolutionModal";
-import IssueReportModal from "@/components/IssueReportModal";
-import UserProfileModal from "@/components/UserProfileModal";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { isDemoRole } from "@/lib/roles";
+
+// Heavy surfaces & modals are code-split so the Copilot shell becomes interactive without
+// downloading/parsing the Workbench (~3k lines + Monaco + KaTeX) or Problem Library up front.
+const loadWorkbench = () => import("@/components/enterprise/EnterpriseWorkbench");
+const SurfaceLoading = () => (
+  <div className="h-full w-full flex items-center justify-center text-[12px] font-mono text-zinc-500">Loading…</div>
+);
+const EnterpriseWorkbench = nextDynamic(() => loadWorkbench().then((m) => m.EnterpriseWorkbench), {
+  ssr: false,
+  loading: SurfaceLoading,
+});
+const EnterpriseProblemLibrary = nextDynamic(
+  () => import("@/components/enterprise/EnterpriseProblemLibrary").then((m) => m.EnterpriseProblemLibrary),
+  { ssr: false, loading: SurfaceLoading }
+);
+const EnterpriseNewProjectModal = nextDynamic(
+  () => import("@/components/enterprise/EnterpriseNewProjectModal").then((m) => m.EnterpriseNewProjectModal),
+  { ssr: false }
+);
+const DeploySolutionModal = nextDynamic(
+  () => import("@/components/optimization/DeploySolutionModal").then((m) => m.DeploySolutionModal),
+  { ssr: false }
+);
+const IssueReportModal = nextDynamic(() => import("@/components/IssueReportModal"), { ssr: false });
+const UserProfileModal = nextDynamic(() => import("@/components/UserProfileModal"), { ssr: false });
 import {
   ProjectRecord,
   ExecutionRun,
@@ -88,28 +108,9 @@ function loadSavedState(): {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed.projects) && parsed.projects.length > 0) {
-      // Auto-clean any interrupted streaming state left over from a page reload or closed tab
-      const cleanedProjects: ProjectRecord[] = parsed.projects.map((p: ProjectRecord) => ({
-        ...p,
-        messages: Array.isArray(p.messages)
-          ? p.messages.map((m) =>
-              m.isStreaming
-                ? {
-                    ...m,
-                    isStreaming: false,
-                    text: m.text && !m.text.startsWith("Decomposing")
-                      ? m.text
-                      : "Execution was interrupted by page reload.",
-                    pipelineSteps: m.pipelineSteps?.map((s) =>
-                      s.status === "running"
-                        ? { ...s, status: "failed" as const, message: "Interrupted" }
-                        : s
-                    ),
-                  }
-                : m
-            )
-          : [],
-      }));
+      const cleanedProjects: ProjectRecord[] = parsed.projects.map((p: ProjectRecord) =>
+        p.isStub ? toStubProject(p) : sanitizeLoadedProject(p)
+      );
       return {
         projects: cleanedProjects,
         activeProjectId: parsed.activeProjectId || cleanedProjects[0].id,
@@ -125,6 +126,63 @@ function loadSavedState(): {
     // Ignore invalid JSON
   }
   return null;
+}
+
+/** Auto-clean any interrupted streaming state left over from a page reload or closed tab. */
+function sanitizeLoadedProject(p: ProjectRecord): ProjectRecord {
+  return {
+    ...p,
+    isStub: false,
+    messages: Array.isArray(p.messages)
+      ? p.messages.map((m) =>
+          m.isStreaming
+            ? {
+                ...m,
+                isStreaming: false,
+                text:
+                  m.text && !m.text.startsWith("Decomposing")
+                    ? m.text
+                    : "Execution was interrupted by page reload.",
+                pipelineSteps: m.pipelineSteps?.map((s) =>
+                  s.status === "running" ? { ...s, status: "failed" as const, message: "Interrupted" } : s
+                ),
+              }
+            : m
+        )
+      : [],
+    runs: Array.isArray(p.runs) ? p.runs : [],
+  };
+}
+
+/** Sidebar-only placeholder: heavy fields are empty until the full project is fetched on demand. */
+function toStubProject(p: Partial<ProjectRecord> & { id: string }): ProjectRecord {
+  return {
+    id: p.id,
+    title: p.title || "New optimization model",
+    domain: p.domain || "Custom domain",
+    createdAt: typeof p.createdAt === "number" ? p.createdAt : 0,
+    updatedAt: typeof p.updatedAt === "number" ? p.updatedAt : 0,
+    lastProblemText: "",
+    messages: [],
+    runs: [],
+    activeRunId: null,
+    workspace: emptyWorkspace(),
+    libraryRef: p.libraryRef ?? null,
+    isStub: true,
+    runsCount: typeof p.runsCount === "number" ? p.runsCount : Array.isArray(p.runs) ? p.runs.length : 0,
+  };
+}
+
+function readSavedActiveProjectId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const id = JSON.parse(raw)?.activeProjectId;
+    return typeof id === "string" && id ? id : null;
+  } catch {
+    return null;
+  }
 }
 
 export default function EnterpriseStudioPage() {
@@ -287,38 +345,26 @@ export default function EnterpriseStudioPage() {
 
     const hydrateProjects = async () => {
       try {
-        const res = await fetch("/api/enterprise/projects", { cache: "no-store" });
+        // Lightweight summary list + ONE full active project (instead of every project in full)
+        const savedActive = readSavedActiveProjectId();
+        const qs = `summary=1${savedActive ? `&active=${encodeURIComponent(savedActive)}` : ""}`;
+        const res = await fetch(`/api/enterprise/projects?${qs}`, { cache: "no-store" });
         const data = await res.json();
         if (cancelled) return;
 
         if (res.ok && data.success && Array.isArray(data.projects) && data.projects.length > 0) {
-          const cleaned: ProjectRecord[] = data.projects.map((p: ProjectRecord) => ({
-            ...p,
-            messages: Array.isArray(p.messages)
-              ? p.messages.map((m) =>
-                  m.isStreaming
-                    ? {
-                        ...m,
-                        isStreaming: false,
-                        text:
-                          m.text && !m.text.startsWith("Decomposing")
-                            ? m.text
-                            : "Execution was interrupted by page reload.",
-                        pipelineSteps: m.pipelineSteps?.map((s) =>
-                          s.status === "running"
-                            ? { ...s, status: "failed" as const, message: "Interrupted" }
-                            : s
-                        ),
-                      }
-                    : m
-                )
-              : [],
-          }));
+          const cleaned: ProjectRecord[] = data.projects.map((p: ProjectRecord) =>
+            p.isStub ? toStubProject(p) : sanitizeLoadedProject(p)
+          );
           setProjects(cleaned);
           for (const p of cleaned) {
             lastSyncedUpdatedAtRef.current[p.id] = p.updatedAt;
           }
-          setActiveProjectId(cleaned[0].id);
+          const activeId =
+            typeof data.activeProjectId === "string" && cleaned.some((p) => p.id === data.activeProjectId)
+              ? data.activeProjectId
+              : cleaned[0].id;
+          setActiveProjectId(activeId);
           setHasLoadedFromDb(true);
           return;
         }
@@ -337,9 +383,11 @@ export default function EnterpriseStudioPage() {
           if (saved.surfaceMode) {
             setSurfaceMode(saved.surfaceMode);
           }
-          // Backfill migrated local projects into MongoDB
+          // Backfill migrated local projects into MongoDB (never stubs — they carry no data)
           const meaningful = saved.projects.filter(
-            (p) => p.id !== "proj_initial" || p.messages.length > 0 || Boolean(p.workspace?.code)
+            (p) =>
+              !p.isStub &&
+              (p.id !== "proj_initial" || p.messages.length > 0 || Boolean(p.workspace?.code))
           );
           if (meaningful.length > 0) {
             fetch("/api/enterprise/projects", {
@@ -364,6 +412,47 @@ export default function EnterpriseStudioPage() {
     return projects.find((p) => p.id === activeProjectId) || projects[0] || DEFAULT_INITIAL_PROJECT;
   }, [projects, activeProjectId]);
 
+  // Lazy-load a project's full data (messages, runs, workspace) the first time it is opened
+  const loadingProjectIdsRef = useRef<Set<string>>(new Set());
+  const loadFullProject = useCallback(
+    async (projectId: string) => {
+      if (loadingProjectIdsRef.current.has(projectId)) return;
+      loadingProjectIdsRef.current.add(projectId);
+      try {
+        const res = await fetch(`/api/enterprise/projects?id=${encodeURIComponent(projectId)}`, {
+          cache: "no-store",
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.project) {
+          const full = sanitizeLoadedProject(data.project as ProjectRecord);
+          lastSyncedUpdatedAtRef.current[full.id] = full.updatedAt;
+          setProjects((prev) => prev.map((p) => (p.id === projectId && p.isStub ? full : p)));
+        } else {
+          showToast("Could not load this project. Please try again.", "error");
+        }
+      } catch (err) {
+        console.warn("[Enterprise] Failed to load project:", err);
+        showToast("Could not load this project. Please check your connection.", "error");
+      } finally {
+        loadingProjectIdsRef.current.delete(projectId);
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    if (!hasLoadedFromDb || !currentProject.isStub) return;
+    void loadFullProject(currentProject.id);
+  }, [hasLoadedFromDb, currentProject.id, currentProject.isStub, loadFullProject]);
+
+  // Warm the Workbench chunk in the background once the shell is idle so the first tab switch is instant
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void loadWorkbench();
+    }, 2500);
+    return () => clearTimeout(t);
+  }, []);
+
   // Debounced localStorage cache + single-project incremental MongoDB sync (never blocks typing or tab switches)
   useEffect(() => {
     if (!isMounted || !hasLoadedFromDb || isDemoUser || isStreaming) return;
@@ -373,7 +462,10 @@ export default function EnterpriseStudioPage() {
     }
     localSaveTimerRef.current = setTimeout(() => {
       try {
-        const compacted = projects.map(compactProjectForStorage);
+        // Cache ONLY the active project in full; every other project is a tiny sidebar stub.
+        const compacted = projects.map((p) =>
+          p.id === activeProjectId && !p.isStub ? compactProjectForStorage(p) : toStubProject(p)
+        );
         localStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({
@@ -389,6 +481,7 @@ export default function EnterpriseStudioPage() {
 
     // Only sync projects whose `updatedAt` actually advanced since the last MongoDB write
     const dirtyProjects = projects.filter((p) => {
+      if (p.isStub) return false; // stubs carry no data — never overwrite MongoDB with them
       const meaningful = p.id !== "proj_initial" || p.messages.length > 0 || Boolean(p.workspace?.code);
       if (!meaningful) return false;
       const lastSynced = lastSyncedUpdatedAtRef.current[p.id] ?? 0;
@@ -447,7 +540,7 @@ export default function EnterpriseStudioPage() {
         title: p.title,
         domain: p.domain,
         updatedAt: formattedTime,
-        runsCount: p.runs.length,
+        runsCount: p.isStub ? p.runsCount ?? 0 : p.runs.length,
       };
     });
   }, [projects, isMounted]);
@@ -575,6 +668,10 @@ export default function EnterpriseStudioPage() {
   // Natural language chat execution
   const handleSendMessage = async (text: string, penaltyOverride?: number) => {
     if (!text.trim()) return;
+    if (currentProject.isStub) {
+      showToast("Project is still loading — please wait a moment.", "info");
+      return;
+    }
     if (isDemoUser) {
       showToast("Demo mode is view-only. AI optimization pipeline is disabled in preview accounts.", "info");
       return;
@@ -991,6 +1088,10 @@ export default function EnterpriseStudioPage() {
       return;
     }
     if (scriptInFlightRef.current || compileInFlightRef.current) return;
+    if (currentProject.isStub) {
+      showToast("Project is still loading — please wait a moment.", "info");
+      return;
+    }
 
     const quboToRun =
       mode === "dwave" || mode === "parallel" ? sanitizeLegacyQuboScript(ws.code?.trim() || "") : "";
@@ -1508,10 +1609,11 @@ export default function EnterpriseStudioPage() {
               isStreaming={isStreaming}
               isExecuting={isAnyBusy}
               isLoadingProjects={
-                !hasLoadedFromDb &&
-                projects.length === 1 &&
-                projects[0].id === "proj_initial" &&
-                projects[0].messages.length === 0
+                Boolean(currentProject.isStub) ||
+                (!hasLoadedFromDb &&
+                  projects.length === 1 &&
+                  projects[0].id === "proj_initial" &&
+                  projects[0].messages.length === 0)
               }
               onSendMessage={handleSendMessage}
               onStopStreaming={() => handleStopExecution()}

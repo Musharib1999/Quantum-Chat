@@ -6,6 +6,42 @@ import { canAccessEnterprise, isDemoRole } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
 
+function toMs(ms: unknown, fallback: unknown): number {
+  if (typeof ms === 'number') return ms;
+  const t = fallback ? new Date(fallback as any).getTime() : 0;
+  return Number.isFinite(t) ? t : 0;
+}
+
+function toFullProject(doc: any) {
+  return {
+    id: doc.projectId,
+    title: doc.title || 'New optimization model',
+    domain: doc.domain || 'Custom domain',
+    createdAt: toMs(doc.createdAtMs, doc.createdAt),
+    updatedAt: toMs(doc.updatedAtMs, doc.updatedAt),
+    lastProblemText: doc.lastProblemText || '',
+    messages: Array.isArray(doc.messages) ? doc.messages : [],
+    runs: Array.isArray(doc.runs) ? doc.runs : [],
+    activeRunId: doc.activeRunId ?? null,
+    workspace: doc.workspace || {},
+    libraryRef: doc.libraryRef ?? null,
+  };
+}
+
+/** Sidebar-only metadata. Heavy fields (messages, runs, workspace) are fetched on demand via ?id=. */
+function toStubProject(s: any) {
+  return {
+    id: s.projectId,
+    title: s.title || 'New optimization model',
+    domain: s.domain || 'Custom domain',
+    createdAt: toMs(s.createdAtMs, s.createdAt),
+    updatedAt: toMs(s.updatedAtMs, s.updatedAt),
+    libraryRef: s.libraryRef ?? null,
+    runsCount: typeof s.runsCount === 'number' ? s.runsCount : 0,
+    isStub: true,
+  };
+}
+
 /**
  * GET /api/enterprise/projects
  * Returns all Enterprise Optimization Studio projects persisted in MongoDB for the authenticated user.
@@ -29,28 +65,67 @@ export async function GET(req: NextRequest) {
     }
 
     await dbConnect();
+    const params = new URL(req.url).searchParams;
+    const readOnly = isDemoRole(identity.role);
+
+    // ── Mode 1: single full project (lazy-loaded when user opens it from the sidebar) ──
+    const singleId = params.get('id');
+    if (singleId) {
+      const doc = await EnterpriseProject.findOne({ projectId: singleId, userEmail: identity.email }).lean();
+      if (!doc) {
+        return NextResponse.json({ success: false, error: 'Project not found.' }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, readOnly, project: toFullProject(doc) });
+    }
+
+    // ── Mode 2: lightweight summaries for every project + ONE full active project ──
+    if (params.get('summary') === '1') {
+      const summaries: any[] = await EnterpriseProject.aggregate([
+        { $match: { userEmail: identity.email } },
+        { $sort: { updatedAtMs: -1 } },
+        {
+          $project: {
+            projectId: 1,
+            title: 1,
+            domain: 1,
+            createdAtMs: 1,
+            updatedAtMs: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            libraryRef: 1,
+            runsCount: { $size: { $ifNull: ['$runs', []] } },
+          },
+        },
+      ]);
+
+      if (summaries.length === 0) {
+        return NextResponse.json({ success: true, readOnly, projects: [], activeProjectId: null });
+      }
+
+      const requestedActive = params.get('active');
+      const activeId =
+        requestedActive && summaries.some((s) => s.projectId === requestedActive)
+          ? requestedActive
+          : summaries[0].projectId;
+
+      const activeDoc = await EnterpriseProject.findOne({ projectId: activeId, userEmail: identity.email }).lean();
+
+      const projects = summaries.map((s) =>
+        s.projectId === activeId && activeDoc ? toFullProject(activeDoc) : toStubProject(s)
+      );
+
+      return NextResponse.json({ success: true, readOnly, projects, activeProjectId: activeId });
+    }
+
+    // ── Mode 3 (legacy): every project in full ──
     const docs = await EnterpriseProject.find({ userEmail: identity.email })
       .sort({ updatedAtMs: -1 })
       .lean();
 
-    const projects = (docs || []).map((doc: any) => ({
-      id: doc.projectId,
-      title: doc.title || 'New optimization model',
-      domain: doc.domain || 'Custom domain',
-      createdAt: typeof doc.createdAtMs === 'number' ? doc.createdAtMs : new Date(doc.createdAt).getTime(),
-      updatedAt: typeof doc.updatedAtMs === 'number' ? doc.updatedAtMs : new Date(doc.updatedAt).getTime(),
-      lastProblemText: doc.lastProblemText || '',
-      messages: Array.isArray(doc.messages) ? doc.messages : [],
-      runs: Array.isArray(doc.runs) ? doc.runs : [],
-      activeRunId: doc.activeRunId ?? null,
-      workspace: doc.workspace || {},
-      libraryRef: doc.libraryRef ?? null,
-    }));
-
     return NextResponse.json({
       success: true,
-      readOnly: isDemoRole(identity.role),
-      projects,
+      readOnly,
+      projects: (docs || []).map(toFullProject),
     });
   } catch (error: any) {
     console.error('[GET /api/enterprise/projects] Error:', error);
@@ -115,6 +190,8 @@ export async function POST(req: NextRequest) {
     for (const proj of items) {
       const projectId = String(proj.id || proj.projectId || '').trim();
       if (!projectId) continue;
+      // Never let a sidebar-only stub overwrite the full stored project with empty data
+      if (proj.isStub === true) continue;
 
       const now = Date.now();
       await EnterpriseProject.findOneAndUpdate(
