@@ -347,7 +347,7 @@ export function CircuitCanvasView({
   return (
     <div className="flex-1 p-5 overflow-auto space-y-4 font-sans max-w-6xl mx-auto">
       {/* ── HEADER TOOLBAR (Title + Qubit Count Input + Step Counter + View Toggle) ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-xs pb-1 border-b border-white/[0.08]">
+      <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-xs pb-1 border-b border-slate-200 dark:border-white/[0.08]">
         {/* Left: Title + Target Chip */}
         <div className="flex items-center space-x-2.5">
           <span
@@ -357,7 +357,7 @@ export function CircuitCanvasView({
           >
             Quantum Circuit Schematic
           </span>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.04] text-zinc-300 border border-white/[0.08] font-medium">
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 dark:bg-white/[0.04] dark:text-zinc-300 dark:border-white/[0.08] font-medium">
             Qiskit Aer Simulator
           </span>
         </div>
@@ -367,10 +367,10 @@ export function CircuitCanvasView({
           {/* Qubit Count Interactive Input Field */}
           <div
             className={`flex items-center space-x-1.5 px-2 py-1 rounded-md border transition-all ${
-              isDark ? "bg-[#101218] border-white/[0.08]" : "bg-slate-50 border-[#D5DDE7]"
+              isDark ? "bg-[#101218] border-white/[0.08]" : "bg-slate-50 border-slate-300"
             }`}
           >
-            <span className="text-zinc-500 text-[10px] uppercase font-semibold">Qubits:</span>
+            <span className="text-slate-500 dark:text-zinc-500 text-[10px] uppercase font-semibold">Qubits:</span>
             <button
               type="button"
               onClick={() => {
@@ -378,7 +378,7 @@ export function CircuitCanvasView({
                 if (next !== nQubits && onUpdateQubitCount) onUpdateQubitCount(next);
               }}
               disabled={nQubits <= 1}
-              className="text-zinc-400 hover:text-zinc-200 disabled:opacity-25 text-xs px-0.5 select-none transition-colors"
+              className="text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200 disabled:opacity-25 text-xs px-0.5 select-none transition-colors cursor-pointer"
               title="Decrease qubits"
             >
               -
@@ -408,19 +408,19 @@ export function CircuitCanvasView({
                 if (next !== nQubits && onUpdateQubitCount) onUpdateQubitCount(next);
               }}
               disabled={nQubits >= 30}
-              className="text-zinc-400 hover:text-zinc-200 disabled:opacity-25 text-xs px-0.5 select-none transition-colors"
+              className="text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200 disabled:opacity-25 text-xs px-0.5 select-none transition-colors cursor-pointer"
               title="Increase qubits"
             >
               +
             </button>
-            <span className="text-zinc-500 text-[10px]">/ 30</span>
+            <span className="text-slate-500 dark:text-zinc-500 text-[10px]">/ 30</span>
           </div>
 
-          <div className="text-zinc-500">·</div>
+          <div className="text-slate-400 dark:text-zinc-500">·</div>
 
-          <div className="flex items-center space-x-1.5 text-zinc-400">
+          <div className="flex items-center space-x-1.5 text-slate-600 dark:text-zinc-400">
             <span>Depth:</span>
-            <span className="text-zinc-200 font-bold">{circuitDepth}</span>
+            <span className="text-slate-900 dark:text-zinc-200 font-bold">{circuitDepth}</span>
           </div>
 
           <div
@@ -436,7 +436,7 @@ export function CircuitCanvasView({
                   ? isDark
                     ? "bg-white/[0.1] text-white shadow-xs font-semibold"
                     : "bg-white text-slate-900 shadow-xs font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
               Visual Wires
@@ -449,7 +449,7 @@ export function CircuitCanvasView({
                   ? isDark
                     ? "bg-white/[0.1] text-white shadow-xs font-semibold"
                     : "bg-white text-slate-900 shadow-xs font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200"
+                  : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
               Qiskit ASCII
@@ -460,9 +460,9 @@ export function CircuitCanvasView({
 
       {/* ── DYNAMIC LOOP CODE NOTIFICATION BANNER ── */}
       {hasDynamicLoops && isResultsStale && (
-        <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs font-mono animate-in fade-in duration-150">
+        <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 text-xs font-mono animate-in fade-in duration-150">
           <div className="flex items-center space-x-2.5">
-            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+            <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
               <strong>Dynamic Python Code (Loops/Functions)</strong> — Graph edges and variables expand during execution. Run circuit to compile full schematic.
             </span>
@@ -471,7 +471,7 @@ export function CircuitCanvasView({
             <button
               type="button"
               onClick={onRunCircuit}
-              className="px-3 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition-colors cursor-pointer shrink-0"
+              className="px-3 py-1 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-black font-semibold text-xs transition-colors cursor-pointer shrink-0"
             >
               Run & Compile
             </button>
@@ -483,7 +483,7 @@ export function CircuitCanvasView({
       {activeSubView === "visual" ? (
         <div
           className={`rounded-2xl border relative overflow-hidden font-sans transition-colors ${
-            isDark ? "bg-[#0B0C10] border-white/[0.08]" : "bg-white border-[#D5DDE7] shadow-sm"
+            isDark ? "bg-[#0B0C10] border-white/[0.08]" : "bg-white border-slate-200 shadow-xs"
           }`}
         >
           {/* Unified horizontal and vertical scroll container */}
@@ -493,19 +493,19 @@ export function CircuitCanvasView({
               scrollbarWidth: "auto",
               scrollbarColor: isDark
                 ? "rgba(255, 255, 255, 0.4) rgba(0, 0, 0, 0.3)"
-                : "rgba(100, 116, 139, 0.6) rgba(0, 0, 0, 0.05)",
+                : "rgba(100, 116, 139, 0.5) rgba(0, 0, 0, 0.04)",
             }}
           >
             <div className="min-w-max">
               {/* Top Step-Column Index Bar (Sticky Top + Sticky Left Wire Register) */}
               <div
-                className={`sticky top-0 z-30 flex items-center border-b border-white/[0.06] text-[10px] font-mono text-zinc-400 backdrop-blur-md ${
-                  isDark ? "bg-[#0B0C10]/95" : "bg-slate-100/95"
+                className={`sticky top-0 z-30 flex items-center border-b text-[10px] font-mono backdrop-blur-md ${
+                  isDark ? "bg-[#0B0C10]/95 border-white/[0.06] text-zinc-400" : "bg-[#F8FAFC]/95 border-slate-200 text-slate-600"
                 }`}
               >
                 <div
-                  className={`w-24 shrink-0 px-3 py-2 font-semibold text-zinc-300 border-r border-white/[0.06] sticky left-0 z-40 ${
-                    isDark ? "bg-[#0B0C10]" : "bg-slate-100"
+                  className={`w-24 shrink-0 px-3 py-2 font-semibold border-r sticky left-0 z-40 ${
+                    isDark ? "bg-[#0B0C10] border-white/[0.06] text-zinc-300" : "bg-[#F8FAFC] border-slate-200 text-slate-800"
                   }`}
                 >
                   Wire Register
@@ -519,7 +519,7 @@ export function CircuitCanvasView({
                   <button
                     type="button"
                     onClick={() => setExtraSteps((prev) => prev + 2)}
-                    className="flex items-center space-x-1 px-2 py-0.5 rounded bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white border border-white/[0.08] transition-all cursor-pointer text-[10px]"
+                    className="flex items-center space-x-1 px-2 py-0.5 rounded bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-300 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] dark:text-zinc-300 dark:hover:text-white dark:border-white/[0.08] transition-all cursor-pointer text-[10px]"
                     title="Add 2 more parallel time-step columns"
                   >
                     <Plus className="w-3 h-3" />

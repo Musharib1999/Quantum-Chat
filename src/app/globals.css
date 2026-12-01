@@ -1,89 +1,177 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  /* Quantum Guru "Clean White" Theme - DEFAULT */
-  --background: #ffffff;
-  --foreground: #111827;
-  /* Near-black for sharp text */
+  /* Quantum Guru "Cool White + Slate + Quantum Indigo + Electric Violet" Light Theme */
+  --background: #F8FAFC;
+  --foreground: #1E293B;
 
-  /* Cards are now pure white with a subtle border, no grey background */
-  --card: #ffffff;
-  --card-foreground: #111827;
+  --card: #FFFFFF;
+  --card-foreground: #1E293B;
 
-  --popover: #ffffff;
-  --popover-foreground: #111827;
+  --popover: #FFFFFF;
+  --popover-foreground: #1E293B;
 
-  --primary: #000000;
-  --primary-foreground: #ffffff;
+  --primary: #0F172A;
+  --primary-foreground: #FFFFFF;
 
-  /* Secondary/Muted: Very subtle off-white, NOT grey */
-  --secondary: #f9fafb;
-  --secondary-foreground: #111827;
+  --secondary: #F1F5F9;
+  --secondary-foreground: #1E293B;
 
-  --muted: #f9fafb;
-  --muted-foreground: #6b7280;
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;
 
-  --accent: #1BB0CE;
-  /* Keep the Teal accent */
-  --accent-foreground: #ffffff;
+  --accent: #EEF2FF;
+  --accent-foreground: #3730A3;
 
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
 
-  /* Borders are barely visible, just enough for structure */
-  --border: #f3f4f6;
-  --input: #ffffff;
-  --ring: #1BB0CE;
+  --border: #E2E8F0;
+  --input: #FFFFFF;
+  --ring: #4F46E5;
 
-  /* No shadows, flat design */
-  --shadow-glass: none;
-  --shadow-warm: none;
-  --shadow-button: none;
+  /* 5-Layer Scientific Surface Hierarchy */
+  --qg-surface-0: #F8FAFC;
+  --qg-surface-1: #F8FAFC;
+  --qg-surface-2: #F8FAFC;
+  --qg-surface-3: #FFFFFF;
+  --qg-surface-3-hover: #F1F5F9;
+  --qg-surface-3-active: #EAF0F7;
+  --qg-surface-4: #FFFFFF;
+  --qg-surface-code: #FFFFFF;
+  --qg-surface-inset: #F1F5F9;
+  --qg-terminal-bg: #111827;
+  --qg-terminal-header: #1F2937;
+
+  /* Brand & Scientific Accents */
+  --qg-indigo: #4F46E5;
+  --qg-indigo-soft: #EEF2FF;
+  --qg-indigo-border: #C7D2FE;
+  --qg-indigo-text: #3730A3;
+  --qg-violet: #7C3AED;
+  --qg-violet-soft: #F3E8FF;
+  --qg-violet-border: #E9D5FF;
+  --qg-violet-text: #6B21A8;
+  --qg-cyan: #0891B2;
+  --qg-cyan-soft: #ECFEFF;
+  --qg-cyan-border: #A5F3FC;
+  --qg-cyan-text: #0E7490;
+
+  /* Text Hierarchy */
+  --qg-text-primary: #1E293B;
+  --qg-text-secondary: #475569;
+  --qg-text-muted: #64748B;
+  --qg-text-subtle: #94A3B8;
+  --qg-text-inverse: #FFFFFF;
+  --qg-text-brand: #4F46E5;
+
+  /* Icon Hierarchy */
+  --qg-icon-default: #475569;
+  --qg-icon-muted: #94A3B8;
+  --qg-icon-hover: #1E293B;
+  --qg-icon-active: #4F46E5;
+
+  /* Borders, Outlines & Focus Rings */
+  --qg-border-subtle: #E2E8F0;
+  --qg-border-default: #CBD5E1;
+  --qg-border-strong: #94A3B8;
+  --qg-border-active: #4F46E5;
+  --qg-ring-focus: 0 0 0 2px #FFFFFF, 0 0 0 4px rgba(79, 70, 229, 0.35);
+
+  /* Elevation Shadows & Scrims */
+  --qg-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --qg-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+  --qg-shadow-md: 0 8px 24px -4px rgba(15, 23, 42, 0.09), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  --qg-shadow-lg: 0 24px 56px -12px rgba(15, 23, 42, 0.18), 0 8px 20px -6px rgba(15, 23, 42, 0.07);
+  --qg-scrim: rgba(15, 23, 42, 0.36);
+
+  --shadow-glass: var(--qg-shadow-md);
+  --shadow-warm: var(--qg-shadow-sm);
+  --shadow-button: var(--qg-shadow-xs);
 
   --radius: 0.75rem;
 
-  --gradient-start: #000000;
-  --gradient-end: #333333;
+  --gradient-start: #0F172A;
+  --gradient-end: #334155;
 
-  /* Brand Blue variables */
-  --brand-blue: #2E65BF;
-  --brand-blue-hover: #2253a4;
+  /* Brand Blue / Indigo variables */
+  --brand-blue: #4F46E5;
+  --brand-blue-hover: #4338CA;
 }
 
-[data-theme="dark"] {
-  /* Obsidian & Steel - Premium Monochromatic Theme */
-  --background: #000000;
-  --foreground: #f4f4f5;
+[data-theme="dark"],
+.dark {
+  /* Obsidian & Steel - Premium Monochromatic Dark Theme */
+  --background: #090A0D;
+  --foreground: #F4F4F5;
 
-  --card: rgba(24, 24, 27, 0.8);
-  --card-foreground: #f4f4f5;
+  --card: #13141A;
+  --card-foreground: #F4F4F5;
 
-  --popover: rgba(18, 18, 18, 0.95);
-  --popover-foreground: #f4f4f5;
+  --popover: #191A23;
+  --popover-foreground: #F4F4F5;
 
-  --primary: #ffffff;
-  --primary-foreground: #000000;
+  --primary: #E4E4E7;
+  --primary-foreground: #18181B;
 
-  --secondary: #27272a;
-  --secondary-foreground: #e4e4e7;
+  --secondary: #181A22;
+  --secondary-foreground: #E4E4E7;
 
   --muted: rgba(39, 39, 42, 0.5);
-  --muted-foreground: #a1a1aa;
+  --muted-foreground: #A1A1AA;
 
-  --accent: rgba(255, 255, 255, 0.1);
-  --accent-foreground: #ffffff;
+  --accent: rgba(255, 255, 255, 0.08);
+  --accent-foreground: #FFFFFF;
 
-  --destructive: #ef4444;
-  --destructive-foreground: #ffffff;
+  --destructive: #EF4444;
+  --destructive-foreground: #FFFFFF;
 
-  --border: rgba(255, 255, 255, 0.1);
-  --input: rgba(24, 24, 27, 0.8);
-  --ring: rgba(255, 255, 255, 0.3);
+  --border: rgba(255, 255, 255, 0.08);
+  --input: #111216;
+  --ring: rgba(46, 101, 191, 0.55);
 
-  --gradient-start: #ffffff;
-  --gradient-end: #a1a1aa;
+  /* 5-Layer Obsidian Surface Hierarchy */
+  --qg-surface-0: #090A0D;
+  --qg-surface-1: #0E0F13;
+  --qg-surface-2: #0E0F13;
+  --qg-surface-3: #13141A;
+  --qg-surface-3-hover: #181A22;
+  --qg-surface-3-active: rgba(255, 255, 255, 0.08);
+  --qg-surface-4: #191A23;
+  --qg-surface-code: #090A0D;
+  --qg-surface-inset: #111216;
 
-  /* Restore shadows for dark theme depth if needed, otherwise inherit */
+  /* Text Hierarchy */
+  --qg-text-primary: #F4F4F5;
+  --qg-text-secondary: #D4D4D8;
+  --qg-text-muted: #A1A1AA;
+  --qg-text-subtle: #71717A;
+  --qg-text-inverse: #090A0D;
+  --qg-text-brand: #60A5FA;
+
+  /* Icon Hierarchy */
+  --qg-icon-default: #A1A1AA;
+  --qg-icon-muted: #71717A;
+  --qg-icon-hover: #F4F4F5;
+  --qg-icon-active: #60A5FA;
+
+  /* Borders, Outlines & Focus Rings */
+  --qg-border-subtle: rgba(255, 255, 255, 0.08);
+  --qg-border-default: rgba(255, 255, 255, 0.12);
+  --qg-border-strong: rgba(255, 255, 255, 0.20);
+  --qg-border-active: #60A5FA;
+  --qg-ring-focus: 0 0 0 2px #090A0D, 0 0 0 4px rgba(96, 165, 250, 0.45);
+
+  /* Elevation Shadows & Scrims */
+  --qg-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --qg-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --qg-shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.65);
+  --qg-shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, 0.80);
+  --qg-scrim: rgba(0, 0, 0, 0.70);
+
+  --gradient-start: #FFFFFF;
+  --gradient-end: #A1A1AA;
 }
 
 @theme inline {
@@ -263,36 +351,36 @@ code, pre, kbd, samp, .font-mono {
   max-width: 100% !important;
 }
 
-/* ── Quantum Guru Enterprise Studio Theme Elevation System (Harmonized with IDE) ── */
+/* ── Quantum Guru Enterprise Studio Theme Elevation System (Token-Driven Light & Dark) ── */
 .enterprise-bg-layer-0 {
-  background-color: #090A0D !important;
+  background-color: var(--qg-surface-0) !important;
 }
 .enterprise-bg-layer-1 {
-  background-color: #0E0F13 !important;
+  background-color: var(--qg-surface-1) !important;
 }
 .enterprise-bg-layer-2 {
-  background-color: #0E0F13 !important;
+  background-color: var(--qg-surface-2) !important;
 }
 .enterprise-bg-layer-3 {
-  background-color: #13141A !important;
+  background-color: var(--qg-surface-3) !important;
 }
 .enterprise-bg-layer-3-hover:hover {
-  background-color: #181A22 !important;
+  background-color: var(--qg-surface-3-hover) !important;
 }
 .enterprise-bg-layer-3-active {
-  background-color: rgba(255, 255, 255, 0.08) !important;
+  background-color: var(--qg-surface-3-active) !important;
 }
 .enterprise-bg-layer-4 {
-  background-color: #191A23 !important;
+  background-color: var(--qg-surface-4) !important;
 }
 .enterprise-bg-code {
-  background-color: #090A0D !important;
+  background-color: var(--qg-surface-code) !important;
 }
 .enterprise-border {
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: var(--qg-border-subtle) !important;
 }
 .enterprise-border-card {
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  border-color: var(--qg-border-default) !important;
 }
 
 /* ── Quantum Guru Nav-Bar Progress Beam Animations ── */

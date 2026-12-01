@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, Suspense } from "react";
-import { Mail, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, ArrowRight, Eye, EyeOff, Sun, Moon } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   canAccessEnterprise,
@@ -54,6 +55,7 @@ function sanitizeRedirectPath(raw: string | null | undefined): string {
 function LoginForm() {
   const { login } = useAuth();
   const { showToast } = useToast();
+  const { isDark, toggleTheme } = useTheme();
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") || "/";
@@ -71,15 +73,14 @@ function LoginForm() {
   const [successMsg, setSuccessMsg] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  // Align document background with Obsidian Studio theme to eliminate white flash
+  // Align document background with active theme to eliminate overscroll flash
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.documentElement.classList.add("dark");
-      document.documentElement.setAttribute("data-theme", "dark");
-      document.documentElement.style.backgroundColor = "#090A0D";
-      document.body.style.backgroundColor = "#090A0D";
+      const bg = isDark ? "#090A0D" : "#F4F6F9";
+      document.documentElement.style.backgroundColor = bg;
+      document.body.style.backgroundColor = bg;
     }
-  }, []);
+  }, [isDark]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,16 +171,23 @@ function LoginForm() {
 
   const isPendingApproval = error.toLowerCase().includes("pending admin approval");
 
+  const inputClass = isDark
+    ? "w-full border border-white/[0.12] focus:border-white/[0.3] rounded-lg py-3 px-3.5 text-[13px] font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors"
+    : "w-full bg-[#F8FAFC] focus:bg-white border border-[#CBD5E1] hover:border-[#94A3B8] focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/20 rounded-lg py-3 px-3.5 text-[13px] font-mono text-[#1E293B] placeholder:text-[#94A3B8] focus:outline-none transition-all shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
+
   return (
     <div
-      style={{ backgroundColor: "#090A0D" }}
-      className="min-h-screen w-full flex flex-col lg:flex-row text-zinc-100 relative overflow-hidden font-sans selection:bg-white/20"
+      style={{ backgroundColor: isDark ? "#090A0D" : "#F4F6F9" }}
+      className={`min-h-screen w-full flex flex-col lg:flex-row relative overflow-hidden font-sans transition-colors ${
+        isDark ? "text-zinc-100 selection:bg-white/20" : "text-slate-900 selection:bg-[#2E65BF]/15"
+      }`}
     >
-      {/* ── LEFT 55%: Layered Obsidian-Navy Brand Showcase Canvas ── */}
+      {/* ── LEFT 55%: Layered Brand Showcase Canvas ── */}
       <section
         style={{
-          background:
-            "linear-gradient(155deg, #0B101C 0%, #090A0D 48%, #07080A 100%)",
+          background: isDark
+            ? "linear-gradient(155deg, #0B101C 0%, #090A0D 48%, #07080A 100%)"
+            : "linear-gradient(155deg, #EEF3FA 0%, #F4F6F9 48%, #EAF0F8 100%)",
         }}
         className="hidden lg:flex lg:w-[55%] flex-col justify-between p-10 xl:p-14 relative overflow-hidden shrink-0"
       >
@@ -187,8 +195,9 @@ function LoginForm() {
         <div
           aria-hidden="true"
           style={{
-            backgroundImage:
-              "radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1px)",
+            backgroundImage: isDark
+              ? "radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1px)"
+              : "radial-gradient(rgba(15,23,42,0.09) 1px, transparent 1px)",
             backgroundSize: "24px 24px",
           }}
           className="pointer-events-none absolute inset-0"
@@ -198,8 +207,9 @@ function LoginForm() {
         <div
           aria-hidden="true"
           style={{
-            background:
-              "radial-gradient(620px circle at 28% 50%, rgba(46, 101, 191, 0.14), transparent 72%)",
+            background: isDark
+              ? "radial-gradient(620px circle at 28% 50%, rgba(46, 101, 191, 0.14), transparent 72%)"
+              : "radial-gradient(620px circle at 28% 50%, rgba(46, 101, 191, 0.10), transparent 72%)",
           }}
           className="pointer-events-none absolute inset-0"
         />
@@ -210,14 +220,14 @@ function LoginForm() {
             href="https://www.quantumcomputers.guru/"
             className="inline-flex items-center space-x-3 select-none group"
           >
-            <div className="w-9 h-9 rounded-lg bg-white p-1.5 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/60 group-hover:scale-105 transition-transform">
+            <div className="w-9 h-9 rounded-lg bg-white p-1.5 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/80 group-hover:scale-105 transition-transform">
               <img
                 src="/qg-logo.png"
                 alt="Quantum Guru"
                 className="w-full h-full object-contain"
               />
             </div>
-            <span className="text-[13px] font-mono font-bold tracking-[0.12em] uppercase text-white">
+            <span className={`text-[13px] font-mono font-bold tracking-[0.12em] uppercase ${isDark ? "text-white" : "text-slate-900"}`}>
               QUANTUM GURU
             </span>
           </a>
@@ -226,52 +236,62 @@ function LoginForm() {
         {/* Center: Optically Lifted Hero Headline + Live-Feeling KaTeX QUBO Card */}
         <div className="relative z-10 max-w-[540px] space-y-7 my-auto pb-6">
           <div className="space-y-3">
-            <div className="text-[11px] font-mono tracking-[0.16em] uppercase text-zinc-400">
+            <div className={`text-[11px] font-mono tracking-[0.16em] uppercase ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
               Quantum IDE &middot; Enterprise Optimization
             </div>
-            <h1 className="text-[34px] xl:text-[38px] font-semibold tracking-tight text-zinc-100 leading-[1.12] text-balance">
+            <h1 className={`text-[34px] xl:text-[38px] font-semibold tracking-tight leading-[1.12] text-balance ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
               A Unified Workspace for Quantum &amp; Optimization.
             </h1>
           </div>
 
           {/* Live-Feeling KaTeX QUBO Hamiltonian Preview Card */}
           <div
-            style={{ backgroundColor: "rgba(14, 15, 19, 0.92)" }}
-            className="rounded-xl border border-white/[0.09] p-5 sm:p-6 space-y-5 shadow-[0_18px_50px_-20px_rgba(0,0,0,0.75)] backdrop-blur-xs animate-in fade-in duration-500"
+            style={{ backgroundColor: isDark ? "rgba(14, 15, 19, 0.92)" : "rgba(255, 255, 255, 0.96)" }}
+            className={`rounded-xl p-5 sm:p-6 space-y-5 backdrop-blur-xs animate-in fade-in duration-500 ${
+              isDark
+                ? "border border-white/[0.09] shadow-[0_18px_50px_-20px_rgba(0,0,0,0.75)]"
+                : "border border-slate-200/90 shadow-[0_20px_48px_-18px_rgba(15,23,42,0.14),0_2px_8px_-2px_rgba(15,23,42,0.05)]"
+            }`}
           >
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.07] text-[11px] font-mono">
-              <span className="text-zinc-400">QUBO Hamiltonian Formulation</span>
-              <span className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-zinc-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse shrink-0" />
+            <div className={`flex items-center justify-between gap-2 pb-3 border-b text-[11px] font-mono ${isDark ? "border-white/[0.07]" : "border-slate-200/80"}`}>
+              <span className={isDark ? "text-zinc-400" : "text-slate-500"}>QUBO Hamiltonian Formulation</span>
+              <span
+                className={`inline-flex items-center gap-2 px-2.5 py-0.5 rounded-md border ${
+                  isDark
+                    ? "bg-white/[0.04] border-white/[0.1] text-zinc-200"
+                    : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full animate-pulse shrink-0 ${isDark ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" : "bg-emerald-500"}`} />
                 <span>Verified Equivalence</span>
               </span>
             </div>
 
-            <div className="py-1.5 overflow-x-auto custom-scrollbar text-zinc-100">
+            <div className={`py-1.5 overflow-x-auto custom-scrollbar ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
               <LatexMath
                 math={HERO_HAMILTONIAN_LATEX}
                 inline={false}
-                isDark={true}
+                isDark={isDark}
                 className="text-left text-xl"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-3 border-t border-white/[0.07] font-mono">
+            <div className={`grid grid-cols-2 gap-3 pt-3 border-t font-mono ${isDark ? "border-white/[0.07]" : "border-slate-200/80"}`}>
               <div
-                style={{ backgroundColor: "#090A0D" }}
-                className="px-3.5 py-2.5 rounded-lg border border-white/[0.08] space-y-0.5"
+                style={{ backgroundColor: isDark ? "#090A0D" : "#F8FAFC" }}
+                className={`px-3.5 py-2.5 rounded-lg border space-y-0.5 ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}
               >
-                <div className="text-[10.5px] text-zinc-400">Annealing Engine</div>
-                <div className="text-xs font-medium text-zinc-100">
+                <div className={`text-[10.5px] ${isDark ? "text-zinc-400" : "text-slate-500"}`}>Annealing Engine</div>
+                <div className={`text-xs font-medium ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
                   D-Wave SA (QUBO)
                 </div>
               </div>
               <div
-                style={{ backgroundColor: "#090A0D" }}
-                className="px-3.5 py-2.5 rounded-lg border border-white/[0.08] space-y-0.5"
+                style={{ backgroundColor: isDark ? "#090A0D" : "#F8FAFC" }}
+                className={`px-3.5 py-2.5 rounded-lg border space-y-0.5 ${isDark ? "border-white/[0.08]" : "border-slate-200"}`}
               >
-                <div className="text-[10.5px] text-zinc-400">Exact Baseline</div>
-                <div className="text-xs font-medium text-zinc-100">
+                <div className={`text-[10.5px] ${isDark ? "text-zinc-400" : "text-slate-500"}`}>Exact Baseline</div>
+                <div className={`text-xs font-medium ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
                   Google OR-Tools CP-SAT
                 </div>
               </div>
@@ -280,30 +300,30 @@ function LoginForm() {
         </div>
 
         {/* Bottom: Structured 3-Metric Technical Credibility Strip */}
-        <div className="relative z-10 flex items-center gap-8 pt-4 border-t border-white/[0.06] max-w-[540px]">
+        <div className={`relative z-10 flex items-center gap-8 pt-4 border-t max-w-[540px] ${isDark ? "border-white/[0.06]" : "border-slate-300/70"}`}>
           <div className="space-y-0.5">
-            <div className="text-base font-mono font-semibold text-zinc-100 tabular-nums">
+            <div className={`text-base font-mono font-semibold tabular-nums ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
               48
             </div>
-            <div className="text-[11px] font-mono text-zinc-400">
+            <div className={`text-[11px] font-mono ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
               Verified benchmarks
             </div>
           </div>
-          <div className="h-7 w-[1px] bg-white/[0.08]" aria-hidden="true" />
+          <div className={`h-7 w-[1px] ${isDark ? "bg-white/[0.08]" : "bg-slate-300/80"}`} aria-hidden="true" />
           <div className="space-y-0.5">
-            <div className="text-base font-mono font-semibold text-zinc-100 tabular-nums">
+            <div className={`text-base font-mono font-semibold tabular-nums ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
               16
             </div>
-            <div className="text-[11px] font-mono text-zinc-400">
+            <div className={`text-[11px] font-mono ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
               Problem families
             </div>
           </div>
-          <div className="h-7 w-[1px] bg-white/[0.08]" aria-hidden="true" />
+          <div className={`h-7 w-[1px] ${isDark ? "bg-white/[0.08]" : "bg-slate-300/80"}`} aria-hidden="true" />
           <div className="space-y-0.5">
-            <div className="text-base font-mono font-semibold text-zinc-100 tabular-nums">
+            <div className={`text-base font-mono font-semibold tabular-nums ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
               3
             </div>
-            <div className="text-[11px] font-mono text-zinc-400">
+            <div className={`text-[11px] font-mono ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
               Solver engines
             </div>
           </div>
@@ -312,8 +332,10 @@ function LoginForm() {
 
       {/* ── RIGHT 45%: Borderless Auth Pane (aligned top baseline + optical centering) ── */}
       <main
-        style={{ backgroundColor: "#0E0F13" }}
-        className="relative flex-1 lg:w-[45%] min-h-screen flex flex-col justify-between p-6 sm:p-10 xl:p-14 lg:border-l border-white/[0.08]"
+        style={{ backgroundColor: isDark ? "#0E0F13" : "#FFFFFF" }}
+        className={`relative flex-1 lg:w-[45%] min-h-screen flex flex-col justify-between p-6 sm:p-10 xl:p-14 lg:border-l ${
+          isDark ? "border-white/[0.08]" : "border-slate-200"
+        }`}
       >
         {/* Signature 2px Quantum Guru Top Progress & Status Hairline */}
         <div
@@ -353,39 +375,61 @@ function LoginForm() {
           )}
         </div>
 
-        {/* Top Bar: Mobile Logo (left) + Invite-only Access Pill (right, aligned to desktop logo baseline) */}
-        <div className="min-h-[36px] flex items-center justify-between lg:justify-end">
+        {/* Top Bar: Mobile Logo (left) + Theme Toggle & Invite-only Access Pill (right) */}
+        <div className="min-h-[36px] flex items-center justify-between lg:justify-end gap-2.5">
           <a
             href="https://www.quantumcomputers.guru/"
             className="lg:hidden inline-flex items-center space-x-2.5 select-none"
           >
-            <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden border border-slate-200/50">
+            <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden border border-slate-200/80">
               <img
                 src="/qg-logo.png"
                 alt="Quantum Guru"
                 className="w-full h-full object-contain"
               />
             </div>
-            <span className="text-xs font-mono font-bold tracking-wider uppercase text-white">
+            <span className={`text-xs font-mono font-bold tracking-wider uppercase ${isDark ? "text-white" : "text-slate-900"}`}>
               QUANTUM GURU
             </span>
           </a>
 
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono text-zinc-300 bg-white/[0.04] border border-white/[0.1] select-none">
-            <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 shrink-0" />
-            <span>Invite-only access</span>
-          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={isDark ? "Switch to Light Theme" : "Switch to Dark Theme"}
+              aria-label={isDark ? "Switch to Light Theme" : "Switch to Dark Theme"}
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-md border transition-colors cursor-pointer ${
+                isDark
+                  ? "bg-white/[0.04] border-white/[0.1] text-zinc-300 hover:bg-white/[0.08] hover:text-white"
+                  : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+              }`}
+            >
+              {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono border select-none ${
+                isDark
+                  ? "text-zinc-300 bg-white/[0.04] border-white/[0.1]"
+                  : "text-slate-600 bg-slate-100 border-slate-200"
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isDark ? "bg-zinc-400" : "bg-slate-500"}`} />
+              <span>Invite-only access</span>
+            </span>
+          </div>
         </div>
 
         {/* Optically Centered Borderless Auth Form */}
         <div className="w-full max-w-[380px] mx-auto my-auto pb-8 space-y-7">
           <div className="space-y-1.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-zinc-100 font-sans">
+            <h2 className={`text-2xl font-semibold tracking-tight font-sans ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
               {mode === "login"
                 ? "Sign in to Quantum Guru"
                 : "Request workspace access"}
             </h2>
-            <p className="text-sm text-zinc-400 font-sans leading-relaxed">
+            <p className={`text-sm font-sans leading-relaxed ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
               {mode === "login"
                 ? "Enter your credentials to open your workspace."
                 : "Submit your details below. An administrator will provision your account once approved."}
@@ -397,43 +441,43 @@ function LoginForm() {
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-mono text-zinc-300">
+                    <label className={`block text-xs font-mono ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
                       First name
                     </label>
                     <input
                       type="text"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
-                      style={{ backgroundColor: "#090A0D" }}
-                      className="w-full border border-white/[0.12] focus:border-white/[0.3] rounded-lg py-3 px-3.5 text-[13px] font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors"
+                      style={isDark ? { backgroundColor: "#090A0D" } : undefined}
+                      className={inputClass}
                       placeholder="Jane"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-mono text-zinc-300">
+                    <label className={`block text-xs font-mono ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
                       Last name
                     </label>
                     <input
                       type="text"
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
-                      style={{ backgroundColor: "#090A0D" }}
-                      className="w-full border border-white/[0.12] focus:border-white/[0.3] rounded-lg py-3 px-3.5 text-[13px] font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors"
+                      style={isDark ? { backgroundColor: "#090A0D" } : undefined}
+                      className={inputClass}
                       placeholder="Doe"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-mono text-zinc-300">
+                  <label className={`block text-xs font-mono ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
                     Organization / University
                   </label>
                   <input
                     type="text"
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
-                    style={{ backgroundColor: "#090A0D" }}
-                    className="w-full border border-white/[0.12] focus:border-white/[0.3] rounded-lg py-3 px-3.5 text-[13px] font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors"
+                    style={isDark ? { backgroundColor: "#090A0D" } : undefined}
+                    className={inputClass}
                     placeholder="Institution or company"
                   />
                 </div>
@@ -441,18 +485,20 @@ function LoginForm() {
             )}
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-mono text-zinc-300">
+              <label className={`block text-xs font-mono ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
                 Email
               </label>
               <div className="relative group">
-                <Mail className="w-4 h-4 text-zinc-500 group-focus-within:text-zinc-300 transition-colors pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className={`w-4 h-4 transition-colors pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 ${
+                  isDark ? "text-zinc-500 group-focus-within:text-zinc-300" : "text-slate-400 group-focus-within:text-[#2E65BF]"
+                }`} />
                 <input
                   type="email"
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  style={{ backgroundColor: "#090A0D" }}
-                  className="w-full border border-white/[0.12] focus:border-white/[0.3] rounded-lg py-3 pl-10 pr-3.5 text-[13px] font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors"
+                  style={isDark ? { backgroundColor: "#090A0D" } : undefined}
+                  className={`${inputClass} !pl-10`}
                   placeholder="name@example.com"
                 />
               </div>
@@ -460,25 +506,29 @@ function LoginForm() {
 
             {mode === "login" && (
               <div className="space-y-1.5">
-                <label className="block text-xs font-mono text-zinc-300">
+                <label className={`block text-xs font-mono ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
                   Password
                 </label>
                 <div className="relative group">
-                  <Lock className="w-4 h-4 text-zinc-500 group-focus-within:text-zinc-300 transition-colors pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Lock className={`w-4 h-4 transition-colors pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 ${
+                    isDark ? "text-zinc-500 group-focus-within:text-zinc-300" : "text-slate-400 group-focus-within:text-[#2E65BF]"
+                  }`} />
                   <input
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    style={{ backgroundColor: "#090A0D" }}
-                    className="w-full border border-white/[0.12] focus:border-white/[0.3] rounded-lg py-3 pl-10 pr-10 text-[13px] font-mono text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors"
+                    style={isDark ? { backgroundColor: "#090A0D" } : undefined}
+                    className={`${inputClass} !pl-10 !pr-10`}
                     placeholder="••••••••"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer absolute right-3.5 top-1/2 -translate-y-1/2"
+                    className={`transition-colors cursor-pointer absolute right-3.5 top-1/2 -translate-y-1/2 ${
+                      isDark ? "text-zinc-500 hover:text-zinc-200" : "text-slate-400 hover:text-slate-700"
+                    }`}
                   >
                     {showPassword ? (
                       <EyeOff className="w-4 h-4" />
@@ -494,16 +544,20 @@ function LoginForm() {
               <div
                 className={`p-3 rounded-lg text-xs font-sans border leading-relaxed ${
                   isPendingApproval
-                    ? "bg-amber-500/10 border-amber-500/25 text-amber-200"
-                    : "bg-rose-500/10 border-rose-500/25 text-rose-300"
+                    ? isDark
+                      ? "bg-amber-500/10 border-amber-500/25 text-amber-200"
+                      : "bg-amber-50 border-amber-200 text-amber-900"
+                    : isDark
+                    ? "bg-rose-500/10 border-rose-500/25 text-rose-300"
+                    : "bg-rose-50 border-rose-200 text-rose-800"
                 }`}
               >
                 {isPendingApproval ? (
                   <div className="space-y-1">
-                    <p className="font-semibold text-amber-200">
+                    <p className={`font-semibold ${isDark ? "text-amber-200" : "text-amber-900"}`}>
                       Account pending admin approval
                     </p>
-                    <p className="text-xs text-amber-200/85">
+                    <p className={`text-xs ${isDark ? "text-amber-200/85" : "text-amber-800"}`}>
                       Your request was received and is awaiting administrator
                       review. You can sign in once activated.
                     </p>
@@ -515,7 +569,13 @@ function LoginForm() {
             )}
 
             {successMsg && (
-              <div className="p-3 rounded-lg text-xs font-sans bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 leading-relaxed">
+              <div
+                className={`p-3 rounded-lg text-xs font-sans border leading-relaxed ${
+                  isDark
+                    ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                    : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                }`}
+              >
                 {successMsg}
               </div>
             )}
@@ -523,7 +583,11 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-zinc-200 hover:bg-white text-zinc-950 py-3 mt-2 rounded-lg text-sm font-sans font-semibold tracking-tight transition-all active:scale-[0.98] shadow-sm flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className={`w-full py-3 mt-2 rounded-lg text-sm font-sans font-semibold tracking-tight transition-all active:scale-[0.98] shadow-xs flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                isDark
+                  ? "bg-zinc-200 hover:bg-white text-zinc-950"
+                  : "bg-[#0F172A] hover:bg-[#1E293B] text-white"
+              }`}
             >
               {loading ? (
                 <span>
@@ -541,7 +605,7 @@ function LoginForm() {
           </form>
 
           {/* Quiet Footer Mode Switch */}
-          <div className="pt-5 border-t border-white/[0.08] text-center text-sm font-sans text-zinc-400">
+          <div className={`pt-5 border-t text-center text-sm font-sans ${isDark ? "border-white/[0.08] text-zinc-400" : "border-slate-200 text-slate-600"}`}>
             {mode === "login" ? (
               <>
                 No account yet?{" "}
@@ -552,7 +616,11 @@ function LoginForm() {
                     setError("");
                     setSuccessMsg("");
                   }}
-                  className="text-zinc-100 hover:text-white font-medium underline underline-offset-4 decoration-white/30 hover:decoration-white transition-colors cursor-pointer"
+                  className={`font-medium underline underline-offset-4 transition-colors cursor-pointer ${
+                    isDark
+                      ? "text-zinc-100 hover:text-white decoration-white/30 hover:decoration-white"
+                      : "text-slate-900 hover:text-[#2E65BF] decoration-slate-300 hover:decoration-[#2E65BF]"
+                  }`}
                 >
                   Request access
                 </button>
@@ -567,7 +635,11 @@ function LoginForm() {
                     setError("");
                     setSuccessMsg("");
                   }}
-                  className="text-zinc-100 hover:text-white font-medium underline underline-offset-4 decoration-white/30 hover:decoration-white transition-colors cursor-pointer"
+                  className={`font-medium underline underline-offset-4 transition-colors cursor-pointer ${
+                    isDark
+                      ? "text-zinc-100 hover:text-white decoration-white/30 hover:decoration-white"
+                      : "text-slate-900 hover:text-[#2E65BF] decoration-slate-300 hover:decoration-[#2E65BF]"
+                  }`}
                 >
                   Sign in
                 </button>

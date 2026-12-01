@@ -772,16 +772,22 @@ ${textToSend}
       inherit: true,
       rules: [
         { token: "comment", foreground: "94A3B8", fontStyle: "italic" },
-        { token: "keyword", foreground: "0284C7", fontStyle: "bold" },
-        { token: "keyword.python", foreground: "0284C7", fontStyle: "bold" },
+        { token: "keyword", foreground: "6D28D9", fontStyle: "bold" },
+        { token: "keyword.python", foreground: "6D28D9", fontStyle: "bold" },
         { token: "string", foreground: "059669" },
-        { token: "number", foreground: "DB2777" },
-        { token: "identifier", foreground: "0F172A" },
+        { token: "number", foreground: "0891B2" },
+        { token: "type.identifier", foreground: "2563EB" },
+        { token: "identifier", foreground: "1E293B" },
       ],
       colors: {
-        "editor.background": "#FAFBFC",
-        "editor.foreground": "#0F172A",
+        "editor.background": "#FFFFFF",
+        "editor.foreground": "#1E293B",
+        "editorLineNumber.foreground": "#94A3B8",
+        "editorLineNumber.activeForeground": "#4F46E5",
         "editor.lineHighlightBackground": "#F1F5F9",
+        "editor.lineHighlightBorder": "#E2E8F0",
+        "editor.selectionBackground": "#E0E7FF",
+        "editorCursor.foreground": "#4F46E5",
       },
     });
   };
@@ -845,9 +851,10 @@ ${textToSend}
           flexBasis: "65%",
           flexGrow: 1,
           flexShrink: 0,
-          backgroundColor: isDark ? "#090A0D" : "#FFFFFF",
         }}
-        className="h-full flex flex-col min-w-0 border-r border-white/[0.08] overflow-hidden enterprise-bg-layer-1"
+        className={`h-full flex flex-col min-w-0 border-r overflow-hidden enterprise-bg-layer-1 ${
+          isDark ? "border-white/[0.08]" : "border-slate-200"
+        }`}
       >
         {/* Tab Navigation Strip */}
         <div
@@ -859,97 +866,129 @@ ${textToSend}
           }`}
         >
         {/* Workflow Tabs: Model | Q Matrix | Solver strategy | Feasibility & presolve | Deploy | Code */}
-        <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 overflow-x-auto no-scrollbar h-full min-w-0 flex-1">
+        <div className="flex items-center gap-1 sm:gap-1.5 md:gap-1.5 overflow-x-auto no-scrollbar h-full min-w-0 flex-1">
           <button
             onClick={() => handleSelectTab("model")}
-            className={`h-full px-1 sm:px-1.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
+            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
               activeTab === "model"
-                ? "border-sky-400 text-sky-300 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-400 text-sky-300 font-semibold"
+                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
             }`}
           >
             <span>Model</span>
           </button>
 
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-slate-300"}`} />
+          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
 
           <button
             onClick={() => handleSelectTab("q_matrix")}
-            className={`h-full px-1 sm:px-1.5 transition-colors flex items-center space-x-1 shrink-0 cursor-pointer border-b-2 -mb-px ${
+            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1.5 shrink-0 cursor-pointer border-b-2 -mb-px ${
               activeTab === "q_matrix"
-                ? "border-sky-400 text-sky-300 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-400 text-sky-300 font-semibold"
+                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
             }`}
           >
             <span>Q Matrix</span>
             {qMatrix && (
-              <span className="text-[10px] px-1 py-0.2 rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30">
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full border ${
+                isDark
+                  ? "bg-sky-500/15 text-sky-400 border-sky-500/30"
+                  : "bg-[#ECFEFF] text-[#0E7490] border-[#A5F3FC]"
+              }`}>
                 {qMatrix.size}×{qMatrix.size}
               </span>
             )}
           </button>
 
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-slate-300"}`} />
+          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
 
           <button
             onClick={() => handleSelectTab("solver")}
-            className={`h-full px-1 sm:px-1.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
+            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
               activeTab === "solver"
-                ? "border-sky-400 text-sky-300 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-400 text-sky-300 font-semibold"
+                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
             }`}
           >
             <span>Solver strategy</span>
           </button>
 
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-slate-300"}`} />
+          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
 
           <button
             onClick={() => handleSelectTab("feasibility")}
-            className={`h-full px-1 sm:px-1.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
+            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
               activeTab === "feasibility"
-                ? "border-sky-400 text-sky-300 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-400 text-sky-300 font-semibold"
+                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
             }`}
           >
             <span>Feasibility &amp; presolve</span>
           </button>
 
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-slate-300"}`} />
+          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
 
           <button
             onClick={() => handleSelectTab("deploy")}
-            className={`h-full px-1 sm:px-1.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
+            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
               activeTab === "deploy"
-                ? "border-sky-400 text-sky-300 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-400 text-sky-300 font-semibold"
+                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
             }`}
           >
             <span>Deploy</span>
           </button>
 
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-slate-300"}`} />
+          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
 
           <button
             onClick={() => handleSelectTab("code")}
-            className={`h-full px-1 sm:px-1.5 transition-colors flex items-center space-x-1 shrink-0 cursor-pointer border-b-2 -mb-px ${
+            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1 shrink-0 cursor-pointer border-b-2 -mb-px ${
               activeTab === "code"
-                ? "border-sky-400 text-sky-300 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-400 text-sky-300 font-semibold"
+                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
             }`}
           >
-            <FileCode className="w-3.5 h-3.5 text-sky-400" />
+            <FileCode className={`w-3.5 h-3.5 ${isDark ? "text-sky-400" : activeTab === "code" ? "text-[#4F46E5]" : "text-[#64748B]"}`} />
             <span>Code Editor</span>
           </button>
 
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-slate-300"}`} />
+          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
 
           <button
             onClick={() => handleSelectTab("results")}
-            className={`h-full px-1 sm:px-1.5 transition-colors flex items-center space-x-1 shrink-0 cursor-pointer border-b-2 -mb-px ${
+            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1 shrink-0 cursor-pointer border-b-2 -mb-px ${
               activeTab === "results"
-                ? "border-sky-400 text-sky-300 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-400 text-sky-300 font-semibold"
+                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
             }`}
           >
             <span>Result</span>
@@ -1177,28 +1216,28 @@ ${textToSend}
                     onSubmit={handleAddConstraint}
                     className="p-3.5 rounded-xl border border-sky-500/30 bg-sky-500/[0.03] space-y-3 font-mono text-xs"
                   >
-                    <div className="font-semibold text-sky-400">Add new constraint</div>
+                    <div className={`font-semibold ${isDark ? "text-sky-400" : "text-[#2E65BF]"}`}>Add new constraint</div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="text"
                         placeholder="Constraint label (e.g. Budget ceiling)"
                         value={newConstraintName}
                         onChange={(e) => setNewConstraintName(e.target.value)}
-                        className="px-2.5 py-1.5 rounded border border-white/[0.1] bg-[#0D0F15] text-zinc-100 outline-none text-xs"
+                        className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-white/[0.1] bg-white dark:bg-[#0D0F15] text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-[#2E65BF] text-xs"
                       />
                       <input
                         type="text"
                         placeholder="Expression (e.g. 2.0*x_0 + 3.5*x_1)"
                         value={newConstraintExpr}
                         onChange={(e) => setNewConstraintExpr(e.target.value)}
-                        className="px-2.5 py-1.5 rounded border border-white/[0.1] bg-[#0D0F15] text-zinc-100 outline-none text-xs"
+                        className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-white/[0.1] bg-white dark:bg-[#0D0F15] text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-[#2E65BF] text-xs"
                       />
                     </div>
                     <div className="flex items-center space-x-2">
                       <select
                         value={newConstraintOp}
                         onChange={(e) => setNewConstraintOp(e.target.value as any)}
-                        className="px-2.5 py-1.5 rounded border border-white/[0.1] bg-[#0D0F15] text-zinc-100 outline-none text-xs"
+                        className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-white/[0.1] bg-white dark:bg-[#0D0F15] text-slate-900 dark:text-zinc-100 outline-none focus:border-[#2E65BF] text-xs"
                       >
                         <option value="<=">&le; Less than or equal</option>
                         <option value=">=">&ge; Greater than or equal</option>
@@ -1210,18 +1249,18 @@ ${textToSend}
                         placeholder="RHS Bound"
                         value={newConstraintRhs}
                         onChange={(e) => setNewConstraintRhs(e.target.value)}
-                        className="w-28 px-2.5 py-1.5 rounded border border-white/[0.1] bg-[#0D0F15] text-zinc-100 outline-none text-xs"
+                        className="w-28 px-2.5 py-1.5 rounded border border-slate-300 dark:border-white/[0.1] bg-white dark:bg-[#0D0F15] text-slate-900 dark:text-zinc-100 outline-none focus:border-[#2E65BF] text-xs"
                       />
                       <button
                         type="submit"
-                        className="px-3 py-1.5 rounded bg-sky-500 hover:bg-sky-400 text-black font-semibold cursor-pointer"
+                        className="px-3 py-1.5 rounded bg-[#0F172A] hover:bg-[#1E293B] dark:bg-zinc-200 dark:hover:bg-white text-white dark:text-zinc-950 font-semibold cursor-pointer transition-colors"
                       >
                         Add
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowAddConstraint(false)}
-                        className="px-2.5 py-1.5 rounded text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -1230,12 +1269,12 @@ ${textToSend}
                 )}
               </div>
 
-            <div className="border-t border-white/[0.08]" />
+            <div className="border-t border-slate-200 dark:border-white/[0.08]" />
 
             {/* Decision Variables Table */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-mono font-semibold text-zinc-200">
+                <h3 className="text-xs font-mono font-semibold text-slate-800 dark:text-zinc-200">
                   Variables ({variables.length})
                 </h3>
               </div>
@@ -1245,8 +1284,8 @@ ${textToSend}
                   style={{
                     backgroundColor: isDark ? "#13141A" : "#F8FAFC",
                   }}
-                  className={`p-6 rounded-xl border border-dashed text-center text-xs text-zinc-500 ${
-                    isDark ? "border-white/[0.08]" : "border-slate-200"
+                  className={`p-6 rounded-xl border border-dashed text-center text-xs text-slate-500 dark:text-zinc-500 ${
+                    isDark ? "border-white/[0.08]" : "border-slate-300"
                   }`}
                 >
                   No variables defined yet.
@@ -1256,14 +1295,14 @@ ${textToSend}
                   style={{
                     backgroundColor: isDark ? "#13141A" : "#FFFFFF",
                   }}
-                  className="w-full min-w-0 max-w-full border border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar font-mono text-xs"
+                  className="w-full min-w-0 max-w-full border border-slate-200 dark:border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar font-mono text-xs shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
                 >
                   <table className="w-full min-w-[460px] text-left border-collapse">
                     <thead
                       style={{
                         backgroundColor: isDark ? "#090A0D" : "#F8FAFC",
                       }}
-                      className="text-zinc-400 border-b border-white/[0.08] text-[11px]"
+                      className="text-slate-600 dark:text-zinc-400 border-b border-slate-200 dark:border-white/[0.08] text-[11px]"
                     >
                       <tr>
                         <th className="p-3">Symbol</th>
@@ -1286,35 +1325,35 @@ ${textToSend}
                         return (
                           <tr
                             key={v.name}
-                            className={`transition-colors hover:bg-white/[0.03] ${
-                              i !== variables.length - 1 ? "border-b border-white/[0.04]" : ""
+                            className={`transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.03] ${
+                              i !== variables.length - 1 ? "border-b border-slate-100 dark:border-white/[0.04]" : ""
                             }`}
                           >
-                            <td className="p-3 font-semibold text-sky-400">{v.name}</td>
+                            <td className="p-3 font-semibold text-[#1D4ED8] dark:text-sky-400">{v.name}</td>
                             <td className="p-3">
-                              <span className="px-1.5 py-0.5 rounded text-[10px] bg-white/[0.05] text-zinc-300 border border-white/[0.06]">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-white/[0.05] text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-white/[0.06]">
                                 {v.varType}
                               </span>
                             </td>
-                            <td className="p-3 text-zinc-400">
+                            <td className="p-3 text-slate-600 dark:text-zinc-400">
                               [{v.lowerBound ?? 0}, {v.upperBound ?? 1}]
                             </td>
-                            <td className="p-3 text-zinc-300 truncate max-w-[200px]">
+                            <td className="p-3 text-slate-700 dark:text-zinc-300 truncate max-w-[200px]">
                               {v.description || "Decision variable"}
                             </td>
                             <td className="p-3 text-right">
                               {hasSol ? (
                                 <span
-                                  className={`px-2 py-0.5 rounded-md font-bold text-[11px] ${
+                                  className={`px-2 py-0.5 rounded-md font-bold text-[11px] border ${
                                     isSelected
-                                      ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                                      : "bg-white/[0.04] text-zinc-500 border border-white/[0.06]"
+                                      ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
+                                      : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-white/[0.04] dark:text-zinc-500 dark:border-white/[0.06]"
                                   }`}
                                 >
                                   {isSelected ? "1 (Selected)" : `${solVal} (Rejected)`}
                                 </span>
                               ) : (
-                                <span className="px-2 py-0.5 rounded-md text-[11px] bg-white/[0.02] text-zinc-600 border border-white/[0.04]">
+                                <span className="px-2 py-0.5 rounded-md text-[11px] bg-slate-100 text-slate-500 border border-slate-200 dark:bg-white/[0.02] dark:text-zinc-600 dark:border-white/[0.04]">
                                   Unsolved
                                 </span>
                               )}
@@ -1340,21 +1379,21 @@ ${textToSend}
                 style={{
                   backgroundColor: isDark ? "#13141A" : "#F8FAFC",
                 }}
-                className="p-8 sm:p-12 rounded-xl border border-white/[0.08] flex flex-col items-center justify-center text-center space-y-3 font-mono"
+                className="p-8 sm:p-12 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col items-center justify-center text-center space-y-3 font-mono"
               >
-                <div className="w-12 h-12 rounded-full bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+                <div className="w-12 h-12 rounded-full bg-[#EFF6FF] border border-blue-200 text-[#2E65BF] dark:bg-sky-500/10 dark:border-sky-500/20 dark:text-sky-400 flex items-center justify-center">
                   <Cpu className="w-6 h-6" />
                 </div>
-                <div className="text-sm font-semibold text-zinc-200">No QUBO matrix compiled yet</div>
+                <div className="text-sm font-semibold text-slate-900 dark:text-zinc-200">No QUBO matrix compiled yet</div>
               </div>
             ) : (
               <>
                 {/* Header Metrics Strip */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-xs font-mono font-semibold text-zinc-200 flex items-center space-x-2">
+                    <h3 className="text-xs font-mono font-semibold text-slate-900 dark:text-zinc-200 flex items-center space-x-2">
                       <span>QUBO Matrix</span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30">
                         {qMatrix.size} × {qMatrix.size}
                       </span>
                     </h3>
@@ -1364,13 +1403,13 @@ ${textToSend}
                   <div className="flex items-center space-x-2 shrink-0">
                     <button
                       onClick={handleExportCsv}
-                      className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                      className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 dark:border-white/[0.08] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] dark:text-zinc-300 dark:hover:text-white transition-colors cursor-pointer"
                       title="Copy Q Matrix as CSV"
                     >
                       {copiedKey === "csv_copied" ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="text-emerald-400 font-bold">Copied CSV</span>
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span className="text-emerald-700 dark:text-emerald-400 font-bold">Copied CSV</span>
                         </>
                       ) : (
                         <>
@@ -1381,7 +1420,7 @@ ${textToSend}
                     </button>
                     <button
                       onClick={handleDownloadJson}
-                      className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 transition-colors cursor-pointer"
+                      className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-[#EFF6FF] hover:bg-blue-100/70 text-[#1D4ED8] dark:border-sky-500/30 dark:bg-sky-500/10 dark:hover:bg-sky-500/20 dark:text-sky-300 transition-colors cursor-pointer"
                       title="Download Q Matrix JSON"
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -1395,34 +1434,34 @@ ${textToSend}
                   style={{
                     backgroundColor: isDark ? "#13141A" : "#F8FAFC",
                   }}
-                  className="w-full min-w-0 p-3.5 rounded-xl border border-white/[0.08] grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs font-mono"
+                  className="w-full min-w-0 p-3.5 rounded-xl border border-slate-200 dark:border-white/[0.08] grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs font-mono"
                 >
                   <div>
-                    <span className="text-[10px] block text-zinc-500">Logical qubits (N)</span>
-                    <span className="font-semibold text-zinc-100">{qMatrix.size}</span>
+                    <span className="text-[10px] block text-slate-500 dark:text-zinc-500">Logical qubits (N)</span>
+                    <span className="font-semibold text-slate-900 dark:text-zinc-100">{qMatrix.size}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] block text-zinc-500">Non-zero couplers</span>
-                    <span className="font-semibold text-sky-400">{qMatrix.nnz}</span>
+                    <span className="text-[10px] block text-slate-500 dark:text-zinc-500">Non-zero couplers</span>
+                    <span className="font-semibold text-[#1D4ED8] dark:text-sky-400">{qMatrix.nnz}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] block text-zinc-500">Coupling density</span>
-                    <span className="font-semibold text-zinc-200">
+                    <span className="text-[10px] block text-slate-500 dark:text-zinc-500">Coupling density</span>
+                    <span className="font-semibold text-slate-900 dark:text-zinc-200">
                       {((qMatrix.nnz / (qMatrix.size * qMatrix.size || 1)) * 100).toFixed(1)}%
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] block text-zinc-500">Variables split</span>
-                    <span className="font-semibold text-zinc-200">
-                      <span className="text-sky-400">{qMatrix.decisionCount} dec</span>
-                      <span className="text-zinc-500"> / </span>
-                      <span className="text-amber-400">{qMatrix.slackCount} slack</span>
+                    <span className="text-[10px] block text-slate-500 dark:text-zinc-500">Variables split</span>
+                    <span className="font-semibold text-slate-900 dark:text-zinc-200">
+                      <span className="text-[#1D4ED8] dark:text-sky-400">{qMatrix.decisionCount} dec</span>
+                      <span className="text-slate-400 dark:text-zinc-500"> / </span>
+                      <span className="text-amber-700 dark:text-amber-400">{qMatrix.slackCount} slack</span>
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] block text-zinc-500">Penalty weight (λ)</span>
+                    <span className="text-[10px] block text-slate-500 dark:text-zinc-500">Penalty weight (λ)</span>
                     <div className="flex items-center space-x-1.5">
-                      <span className="font-semibold text-amber-400">
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">
                         {(qMatrix.penaltyWeight ?? penaltyLambda).toFixed(1)}
                       </span>
                       {qMatrix.penaltyWeight !== null && penaltyLambda !== qMatrix.penaltyWeight && (
@@ -1430,7 +1469,7 @@ ${textToSend}
                           type="button"
                           onClick={onReSolve}
                           disabled={isSolving}
-                          className="text-[10px] text-sky-400 hover:text-sky-300 underline cursor-pointer font-mono"
+                          className="text-[10px] text-[#1D4ED8] hover:text-[#2E65BF] dark:text-sky-400 dark:hover:text-sky-300 underline cursor-pointer font-mono"
                           title="Click to apply modified penalty"
                         >
                           (Pending: {penaltyLambda.toFixed(1)} · Recompile)
@@ -1439,8 +1478,8 @@ ${textToSend}
                     </div>
                   </div>
                   <div>
-                    <span className="text-[10px] block text-zinc-500">Hamiltonian offset</span>
-                    <span className="font-semibold text-zinc-300">{(qMatrix.offset ?? 0).toFixed(2)}</span>
+                    <span className="text-[10px] block text-slate-500 dark:text-zinc-500">Hamiltonian offset</span>
+                    <span className="font-semibold text-slate-800 dark:text-zinc-300">{(qMatrix.offset ?? 0).toFixed(2)}</span>
                   </div>
                 </div>
 
@@ -1449,23 +1488,23 @@ ${textToSend}
                   style={{
                     backgroundColor: isDark ? "#13141A" : "#FFFFFF",
                   }}
-                  className="p-4 rounded-xl border border-white/[0.08] space-y-3"
+                  className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.08] space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-zinc-300">
+                    <span className="text-xs font-semibold text-slate-800 dark:text-zinc-300">
                       Coupling Heatmap
                     </span>
-                    <div className="flex items-center space-x-3 text-[10px] text-zinc-400">
+                    <div className="flex items-center space-x-3 text-[10px] text-slate-600 dark:text-zinc-400">
                       <div className="flex items-center space-x-1">
-                        <div className="w-2 h-2 rounded-xs bg-sky-400/80" />
+                        <div className="w-2 h-2 rounded-xs bg-[#2E65BF] dark:bg-sky-400/80" />
                         <span>Negative</span>
                       </div>
                       <div className="flex items-center space-x-1">
-                        <div className="w-2 h-2 rounded-xs bg-amber-400/80" />
+                        <div className="w-2 h-2 rounded-xs bg-amber-500 dark:bg-amber-400/80" />
                         <span>Positive</span>
                       </div>
                       <div className="flex items-center space-x-1">
-                        <div className="w-2 h-2 rounded-xs border border-sky-400/60 bg-transparent" />
+                        <div className="w-2 h-2 rounded-xs border border-[#2E65BF] dark:border-sky-400/60 bg-transparent" />
                         <span>Diagonal</span>
                       </div>
                     </div>
@@ -1481,7 +1520,7 @@ ${textToSend}
                       onSelectCell={setSelectedCell}
                     />
                   ) : (
-                  <div className="overflow-x-auto max-h-[380px] custom-scrollbar border border-white/[0.06] rounded-lg p-2 bg-[#090A0D]">
+                  <div className="overflow-x-auto max-h-[380px] custom-scrollbar border border-slate-200 dark:border-white/[0.06] rounded-lg p-2 bg-[#F8FAFC] dark:bg-[#090A0D]">
                     <div
                       className="grid gap-1"
                       style={{
@@ -1490,7 +1529,7 @@ ${textToSend}
                       }}
                     >
                       {/* Top Header Corner */}
-                      <div className="h-6 w-14 text-[9px] text-zinc-600 flex items-center justify-center sticky left-0 bg-[#090A0D] z-10 font-bold">
+                      <div className="h-6 w-14 text-[9px] text-slate-500 dark:text-zinc-600 flex items-center justify-center sticky left-0 bg-[#F8FAFC] dark:bg-[#090A0D] z-10 font-bold">
                         i \ j
                       </div>
 
@@ -1500,7 +1539,7 @@ ${textToSend}
                           key={`col_${j}`}
                           title={v.name}
                           className={`h-6 text-[9px] truncate flex items-center justify-center font-bold px-0.5 ${
-                            v.kind === "decision" ? "text-sky-400" : "text-amber-400/80"
+                            v.kind === "decision" ? "text-[#1D4ED8] dark:text-sky-400" : "text-amber-700 dark:text-amber-400/80"
                           }`}
                         >
                           {v.name.length > 5 ? v.name.slice(0, 5) : v.name}
@@ -1513,8 +1552,8 @@ ${textToSend}
                           {/* Row Header */}
                           <div
                             title={rowVar.name}
-                            className={`h-7 w-14 text-[9px] truncate flex items-center pr-1.5 font-bold sticky left-0 bg-[#090A0D] z-10 ${
-                              rowVar.kind === "decision" ? "text-sky-400" : "text-amber-400/80"
+                            className={`h-7 w-14 text-[9px] truncate flex items-center pr-1.5 font-bold sticky left-0 bg-[#F8FAFC] dark:bg-[#090A0D] z-10 ${
+                              rowVar.kind === "decision" ? "text-[#1D4ED8] dark:text-sky-400" : "text-amber-700 dark:text-amber-400/80"
                             }`}
                           >
                             {rowVar.name.length > 6 ? rowVar.name.slice(0, 6) : rowVar.name}
@@ -1592,18 +1631,20 @@ ${textToSend}
                 <div className="space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex items-center space-x-2">
-                      <h4 className="text-xs font-mono font-semibold text-zinc-200">
+                      <h4 className="text-xs font-mono font-semibold text-slate-900 dark:text-zinc-200">
                         Couplings ({filteredCouplings.length})
                       </h4>
                     </div>
 
                     <div className="flex items-center space-x-2">
                       {/* Filter by kind: All / Decision only / Slack only */}
-                      <div className="flex items-center rounded-lg border border-white/[0.08] p-0.5 bg-[#090A0D] text-[11px]">
+                      <div className="flex items-center rounded-lg border border-slate-200 dark:border-white/[0.08] p-0.5 bg-slate-100 dark:bg-[#090A0D] text-[11px]">
                         <button
                           onClick={() => setQFilterKind("all")}
                           className={`px-2 py-0.5 rounded cursor-pointer ${
-                            qFilterKind === "all" ? "bg-white/[0.1] text-white" : "text-zinc-400 hover:text-zinc-200"
+                            qFilterKind === "all"
+                              ? "bg-white text-slate-900 font-medium shadow-2xs dark:bg-white/[0.1] dark:text-white"
+                              : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                           }`}
                         >
                           All
@@ -1612,8 +1653,8 @@ ${textToSend}
                           onClick={() => setQFilterKind("decision")}
                           className={`px-2 py-0.5 rounded cursor-pointer ${
                             qFilterKind === "decision"
-                              ? "bg-sky-500/20 text-sky-300"
-                              : "text-zinc-400 hover:text-zinc-200"
+                              ? "bg-[#EFF6FF] text-[#1D4ED8] font-medium dark:bg-sky-500/20 dark:text-sky-300"
+                              : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                           }`}
                         >
                           Decision
@@ -1622,8 +1663,8 @@ ${textToSend}
                           onClick={() => setQFilterKind("slack")}
                           className={`px-2 py-0.5 rounded cursor-pointer ${
                             qFilterKind === "slack"
-                              ? "bg-amber-500/20 text-amber-300"
-                              : "text-zinc-400 hover:text-zinc-200"
+                              ? "bg-amber-50 text-amber-800 font-medium dark:bg-amber-500/20 dark:text-amber-300"
+                              : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                           }`}
                         >
                           Slack
@@ -1632,13 +1673,13 @@ ${textToSend}
 
                       {/* Search Input */}
                       <div className="relative">
-                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-zinc-500" />
+                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-slate-400 dark:text-zinc-500" />
                         <input
                           type="text"
                           placeholder="Search variable..."
                           value={qSearch}
                           onChange={(e) => setQSearch(e.target.value)}
-                          className="pl-8 pr-2.5 py-1 text-xs rounded-lg border border-white/[0.08] bg-[#090A0D] text-zinc-200 outline-none w-36 sm:w-44"
+                          className="pl-8 pr-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-white/[0.08] bg-white dark:bg-[#090A0D] text-slate-900 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-[#2E65BF] outline-none w-36 sm:w-44"
                         />
                       </div>
                     </div>
@@ -1649,14 +1690,14 @@ ${textToSend}
                     style={{
                       backgroundColor: isDark ? "#13141A" : "#FFFFFF",
                     }}
-                    className="w-full min-w-0 max-w-full border border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar font-mono text-xs max-h-[320px]"
+                    className="w-full min-w-0 max-w-full border border-slate-200 dark:border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar font-mono text-xs max-h-[320px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
                   >
                     <table className="w-full min-w-[500px] text-left border-collapse">
                       <thead
                         style={{
                           backgroundColor: isDark ? "#090A0D" : "#F8FAFC",
                         }}
-                        className="text-zinc-400 border-b border-white/[0.08] text-[11px] sticky top-0 z-10"
+                        className="text-slate-600 dark:text-zinc-400 border-b border-slate-200 dark:border-white/[0.08] text-[11px] sticky top-0 z-10"
                       >
                         <tr>
                           <th className="p-3">Variable A</th>
@@ -1678,47 +1719,47 @@ ${textToSend}
                           return (
                             <tr
                               key={`${e.i}_${e.j}_${idx}`}
-                              className={`transition-colors hover:bg-white/[0.03] ${
-                                idx !== arr.length - 1 ? "border-b border-white/[0.04]" : ""
+                              className={`transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.03] ${
+                                idx !== arr.length - 1 ? "border-b border-slate-100 dark:border-white/[0.04]" : ""
                               }`}
                             >
                               <td className="p-3">
-                                <span className="font-semibold text-sky-400">{varA?.name || `q_${e.i}`}</span>
+                                <span className="font-semibold text-[#1D4ED8] dark:text-sky-400">{varA?.name || `q_${e.i}`}</span>
                                 <span
-                                  className={`ml-2 px-1.5 py-0.2 rounded text-[10px] ${
+                                  className={`ml-2 px-1.5 py-0.2 rounded text-[10px] border ${
                                     varA?.kind === "decision"
-                                      ? "bg-sky-500/10 text-sky-300 border border-sky-500/20"
-                                      : "bg-amber-500/10 text-amber-300 border border-amber-500/20"
+                                      ? "bg-[#EFF6FF] text-[#1E40AF] border-blue-200 dark:bg-sky-500/10 dark:text-sky-300 dark:border-sky-500/20"
+                                      : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20"
                                   }`}
                                 >
                                   {varA?.kind}
                                 </span>
                               </td>
                               <td className="p-3">
-                                <span className="font-semibold text-sky-400">{varB?.name || `q_${e.j}`}</span>
+                                <span className="font-semibold text-[#1D4ED8] dark:text-sky-400">{varB?.name || `q_${e.j}`}</span>
                                 <span
-                                  className={`ml-2 px-1.5 py-0.2 rounded text-[10px] ${
+                                  className={`ml-2 px-1.5 py-0.2 rounded text-[10px] border ${
                                     varB?.kind === "decision"
-                                      ? "bg-sky-500/10 text-sky-300 border border-sky-500/20"
-                                      : "bg-amber-500/10 text-amber-300 border border-amber-500/20"
+                                      ? "bg-[#EFF6FF] text-[#1E40AF] border-blue-200 dark:bg-sky-500/10 dark:text-sky-300 dark:border-sky-500/20"
+                                      : "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20"
                                   }`}
                                 >
                                   {varB?.kind}
                                 </span>
                               </td>
-                              <td className="p-3 text-zinc-400">
+                              <td className="p-3 text-slate-600 dark:text-zinc-400">
                                 {isLinear ? (
-                                  <span className="text-sky-300">Linear (h_i)</span>
+                                  <span className="text-[#1D4ED8] dark:text-sky-300">Linear (h_i)</span>
                                 ) : (
-                                  <span className="text-zinc-400">Quadratic (J_ij)</span>
+                                  <span className="text-slate-600 dark:text-zinc-400">Quadratic (J_ij)</span>
                                 )}
                               </td>
                               <td className="p-3 text-right">
                                 <span
-                                  className={`font-semibold px-2 py-0.5 rounded text-[11px] ${
+                                  className={`font-semibold px-2 py-0.5 rounded text-[11px] border ${
                                     e.value > 0
-                                      ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                                      : "bg-sky-500/10 text-sky-400 border border-sky-500/20"
+                                      ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"
+                                      : "bg-[#EFF6FF] text-[#1E40AF] border-blue-200 dark:bg-sky-500/10 dark:text-sky-400 dark:border-sky-500/20"
                                   }`}
                                 >
                                   {e.value > 0 ? `+${e.value.toFixed(4)}` : e.value.toFixed(4)}
@@ -1731,7 +1772,7 @@ ${textToSend}
                     </table>
                   </div>
                   {filteredCouplings.length > visibleCouplingCount && (
-                    <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400 pt-1">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-600 dark:text-zinc-400 pt-1">
                       <span>
                         Showing {Math.min(visibleCouplingCount, filteredCouplings.length).toLocaleString()} of{" "}
                         {filteredCouplings.length.toLocaleString()} couplings
@@ -1740,14 +1781,14 @@ ${textToSend}
                         <button
                           type="button"
                           onClick={() => setVisibleCouplingCount((prev) => prev + COUPLINGS_PAGE_SIZE)}
-                          className="px-2.5 py-1 rounded border border-white/[0.1] bg-white/[0.03] hover:bg-white/[0.07] text-zinc-200 cursor-pointer"
+                          className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 dark:border-white/[0.1] dark:bg-white/[0.03] dark:hover:bg-white/[0.07] dark:text-zinc-200 cursor-pointer"
                         >
                           Show {Math.min(COUPLINGS_PAGE_SIZE, filteredCouplings.length - visibleCouplingCount)} more
                         </button>
                         <button
                           type="button"
                           onClick={() => setVisibleCouplingCount(filteredCouplings.length)}
-                          className="px-2.5 py-1 rounded border border-white/[0.08] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                          className="px-2.5 py-1 rounded border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:border-white/[0.08] dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
                         >
                           Show all
                         </button>
@@ -1766,11 +1807,11 @@ ${textToSend}
         {activeTab === "solver" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-mono font-semibold text-zinc-200">
+              <h3 className="text-xs font-mono font-semibold text-slate-900 dark:text-zinc-200">
                 Parallel Quantum vs. Classical Solver Benchmark
               </h3>
               {execution?.solverComparison?.verdict_badge && (
-                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.14] text-zinc-100 font-semibold">
+                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.14] text-slate-900 dark:text-zinc-100 font-semibold">
                   {execution.solverComparison.verdict_badge}
                 </span>
               )}
@@ -1783,16 +1824,16 @@ ${textToSend}
                   style={{
                     backgroundColor: isDark ? "#111216" : "#F8FAFC",
                   }}
-                  className="p-4 rounded-xl border border-white/[0.1] space-y-2"
+                  className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.1] space-y-2"
                 >
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-zinc-100">
+                    <span className="font-semibold text-slate-900 dark:text-zinc-100">
                       Comparative Optimality &amp; Feasibility Verdict
                     </span>
-                    <div className="flex items-center space-x-2 text-zinc-400">
+                    <div className="flex items-center space-x-2 text-slate-500 dark:text-zinc-400">
                       <span>
                         Optimality Gap:{" "}
-                        <strong className="text-zinc-100">
+                        <strong className="text-slate-900 dark:text-zinc-100">
                           {execution.solverComparison.optimality_gap_pct !== null
                             ? `${execution.solverComparison.optimality_gap_pct.toFixed(2)}%`
                             : "—"}
@@ -1801,7 +1842,7 @@ ${textToSend}
                       <span>·</span>
                       <span>
                         Decision Overlap:{" "}
-                        <strong className="text-zinc-100">
+                        <strong className="text-slate-900 dark:text-zinc-100">
                           {execution.solverComparison.decision_overlap_pct !== null
                             ? `${execution.solverComparison.decision_overlap_pct}%`
                             : "—"}
@@ -1809,7 +1850,7 @@ ${textToSend}
                       </span>
                     </div>
                   </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed font-sans">
+                  <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed font-sans">
                     {execution.solverComparison.summary}
                   </p>
                 </div>
@@ -1819,14 +1860,14 @@ ${textToSend}
                   style={{
                     backgroundColor: isDark ? "#13141A" : "#FFFFFF",
                   }}
-                  className="w-full border border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar"
+                  className="w-full border border-slate-200 dark:border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
                 >
                   <table className="w-full min-w-[500px] text-left border-collapse text-xs">
                     <thead
                       style={{
                         backgroundColor: isDark ? "#090A0D" : "#F8FAFC",
                       }}
-                      className="text-zinc-400 border-b border-white/[0.08] text-[11px]"
+                      className="text-slate-600 dark:text-zinc-400 border-b border-slate-200 dark:border-white/[0.08] text-[11px]"
                     >
                       <tr>
                         <th className="p-3">Metric</th>
@@ -1834,7 +1875,7 @@ ${textToSend}
                         <th className="p-3">Classical Exact (Google OR-Tools CP-SAT)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.05]">
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
                       {(() => {
                         const comp = execution.solverComparison!;
                         const qStatus = classifySolverSide(comp.quantum, "quantum", comp);
@@ -1846,7 +1887,7 @@ ${textToSend}
                         return (
                           <>
                             <tr>
-                              <td className="p-3 text-zinc-400">Convergence Status</td>
+                              <td className="p-3 text-slate-500 dark:text-zinc-400">Convergence Status</td>
                               <td className="p-3">
                                 <span
                                   className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${statusToneBadgeClass(
@@ -1870,52 +1911,52 @@ ${textToSend}
                             </tr>
 
                             <tr>
-                              <td className="p-3 text-zinc-400">Objective Value</td>
-                              <td className="p-3 font-semibold text-zinc-100">
+                              <td className="p-3 text-slate-500 dark:text-zinc-400">Objective Value</td>
+                              <td className="p-3 font-semibold text-slate-900 dark:text-zinc-100">
                                 {comp.quantum.objective_value ?? "—"}
                               </td>
-                              <td className="p-3 font-semibold text-zinc-100">
+                              <td className="p-3 font-semibold text-slate-900 dark:text-zinc-100">
                                 {comp.classical.objective_value ?? "—"}
                               </td>
                             </tr>
 
                             <tr>
-                              <td className="p-3 text-zinc-400">Constraints Satisfied</td>
-                              <td className="p-3 text-zinc-200">
+                              <td className="p-3 text-slate-500 dark:text-zinc-400">Constraints Satisfied</td>
+                              <td className="p-3 text-slate-800 dark:text-zinc-200">
                                 {comp.quantum.constraints_satisfied} / {comp.quantum.constraints_total}
                               </td>
-                              <td className="p-3 text-zinc-200">
+                              <td className="p-3 text-slate-800 dark:text-zinc-200">
                                 {comp.classical.constraints_satisfied} / {comp.classical.constraints_total}
                               </td>
                             </tr>
 
                             <tr>
-                              <td className="p-3 text-zinc-400">Execution Latency</td>
-                              <td className="p-3 text-zinc-200">
+                              <td className="p-3 text-slate-500 dark:text-zinc-400">Execution Latency</td>
+                              <td className="p-3 text-slate-800 dark:text-zinc-200">
                                 {comp.quantum.solve_time_ms ?? "—"} ms{" "}
-                                <span className="text-zinc-500 text-[10px]">
+                                <span className="text-slate-500 dark:text-zinc-500 text-[10px]">
                                   ({(execution.numReads ?? 1000).toLocaleString()} annealing reads)
                                 </span>
                               </td>
-                              <td className="p-3 text-zinc-200">
+                              <td className="p-3 text-slate-800 dark:text-zinc-200">
                                 {comp.classical.solve_time_ms ?? "—"} ms{" "}
-                                <span className="text-zinc-500 text-[10px]">(Branch-and-cut CP-SAT)</span>
+                                <span className="text-slate-500 dark:text-zinc-500 text-[10px]">(Branch-and-cut CP-SAT)</span>
                               </td>
                             </tr>
 
                             <tr>
-                              <td className="p-3 text-zinc-400">Formulation Mechanism</td>
-                              <td className="p-3 text-zinc-300 text-[11px]">
+                              <td className="p-3 text-slate-500 dark:text-zinc-400">Formulation Mechanism</td>
+                              <td className="p-3 text-slate-700 dark:text-zinc-300 text-[11px]">
                                 Unconstrained Penalty QUBO (λ = {comp.quantum.penalty_lambda ?? penaltyLambda},{" "}
                                 {comp.quantum.logical_qubits ?? "—"} qubits)
                               </td>
-                              <td className="p-3 text-zinc-300 text-[11px]">
+                              <td className="p-3 text-slate-700 dark:text-zinc-300 text-[11px]">
                                 Hard Linear / Integer Constraints (0 slack bits)
                               </td>
                             </tr>
 
                             <tr>
-                              <td className="p-3 text-zinc-400 align-top">Active Decisions (x = 1)</td>
+                              <td className="p-3 text-slate-500 dark:text-zinc-400 align-top">Active Decisions (x = 1)</td>
                               <td className="p-3">
                                 <div className="flex flex-wrap gap-1">
                                   {comp.quantum.selected_variables.length > 0 ? (
@@ -1927,8 +1968,8 @@ ${textToSend}
                                           title={isDiff ? "Differs from Google OR-Tools selection" : undefined}
                                           className={`px-2 py-0.5 rounded text-[10px] border ${
                                             isDiff
-                                              ? "bg-amber-500/12 border-amber-500/40 text-amber-200 font-medium"
-                                              : "bg-white/[0.06] border-white/[0.1] text-zinc-200"
+                                              ? "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-500/12 dark:border-amber-500/40 dark:text-amber-200 font-medium"
+                                              : "bg-slate-100 border-slate-200 text-slate-800 dark:bg-white/[0.06] dark:border-white/[0.1] dark:text-zinc-200"
                                           }`}
                                         >
                                           {v}
@@ -1936,7 +1977,7 @@ ${textToSend}
                                       );
                                     })
                                   ) : (
-                                    <span className="text-zinc-500 italic">None</span>
+                                    <span className="text-slate-400 dark:text-zinc-500 italic">None</span>
                                   )}
                                 </div>
                               </td>
@@ -1951,8 +1992,8 @@ ${textToSend}
                                           title={isDiff ? "Differs from D-Wave QUBO selection" : undefined}
                                           className={`px-2 py-0.5 rounded text-[10px] border ${
                                             isDiff
-                                              ? "bg-emerald-500/12 border-emerald-500/40 text-emerald-200 font-medium"
-                                              : "bg-white/[0.06] border-white/[0.1] text-zinc-200"
+                                              ? "bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-500/12 dark:border-emerald-500/40 dark:text-emerald-200 font-medium"
+                                              : "bg-slate-100 border-slate-200 text-slate-800 dark:bg-white/[0.06] dark:border-white/[0.1] dark:text-zinc-200"
                                           }`}
                                         >
                                           {v}
@@ -1960,7 +2001,7 @@ ${textToSend}
                                       );
                                     })
                                   ) : (
-                                    <span className="text-zinc-500 italic">None</span>
+                                    <span className="text-slate-400 dark:text-zinc-500 italic">None</span>
                                   )}
                                 </div>
                               </td>
@@ -1970,7 +2011,7 @@ ${textToSend}
                       })()}
 
                       <tr>
-                        <td className="p-3 text-zinc-400">Compiled Script</td>
+                        <td className="p-3 text-slate-500 dark:text-zinc-400">Compiled Script</td>
                         <td className="p-3">
                           <button
                             type="button"
@@ -1978,7 +2019,7 @@ ${textToSend}
                               setActiveCodeFile("solution.py");
                               handleSelectTab("code");
                             }}
-                            className="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 text-[11px] cursor-pointer transition-colors"
+                            className="px-2.5 py-1 rounded bg-white hover:bg-slate-50 border border-slate-300 hover:border-slate-400 text-slate-800 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:border-white/[0.12] dark:text-zinc-100 text-[11px] cursor-pointer transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
                           >
                             Open solution.py →
                           </button>
@@ -1990,7 +2031,7 @@ ${textToSend}
                               setActiveCodeFile("ortools_baseline.py");
                               handleSelectTab("code");
                             }}
-                            className="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 text-[11px] cursor-pointer transition-colors"
+                            className="px-2.5 py-1 rounded bg-white hover:bg-slate-50 border border-slate-300 hover:border-slate-400 text-slate-800 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:border-white/[0.12] dark:text-zinc-100 text-[11px] cursor-pointer transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
                           >
                             Open ortools_baseline.py →
                           </button>
@@ -2005,7 +2046,7 @@ ${textToSend}
                 style={{
                   backgroundColor: isDark ? "#13141A" : "#F8FAFC",
                 }}
-                className="p-6 rounded-xl border border-dashed border-white/[0.1] text-center text-xs text-zinc-500"
+                className="p-6 rounded-xl border border-dashed border-slate-300 dark:border-white/[0.1] text-center text-xs text-slate-500 dark:text-zinc-500"
               >
                 Run a problem in Copilot or click &quot;Recompile &amp; Solve&quot; to generate the parallel D-Wave QUBO vs. Google OR-Tools CP-SAT benchmark.
               </div>
@@ -2019,7 +2060,7 @@ ${textToSend}
         {activeTab === "feasibility" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-mono font-semibold text-zinc-200">
+              <h3 className="text-xs font-mono font-semibold text-slate-900 dark:text-zinc-200">
                 Constraint Presolve
               </h3>
 
@@ -2027,10 +2068,10 @@ ${textToSend}
                 <span
                   className={`text-xs font-mono px-2.5 py-0.5 rounded-full flex items-center space-x-1.5 border ${
                     allConstraintsSatisfied
-                      ? "bg-emerald-500/12 text-emerald-300 border-emerald-500/30"
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/12 dark:text-emerald-300 dark:border-emerald-500/30"
                       : anyConstraintViolated
-                      ? "bg-amber-500/12 text-amber-300 border-amber-500/30"
-                      : "bg-white/[0.04] text-zinc-400 border-white/[0.08]"
+                      ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/12 dark:text-amber-300 dark:border-amber-500/30"
+                      : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-white/[0.04] dark:text-zinc-400 dark:border-white/[0.08]"
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -2050,8 +2091,8 @@ ${textToSend}
                 style={{
                   backgroundColor: isDark ? "#13141A" : "#F8FAFC",
                 }}
-                className={`p-8 rounded-xl border border-dashed text-center text-xs text-zinc-500 ${
-                  isDark ? "border-white/[0.08]" : "border-slate-200"
+                className={`p-8 rounded-xl border border-dashed text-center text-xs text-slate-500 dark:text-zinc-500 ${
+                  isDark ? "border-white/[0.08]" : "border-slate-300"
                 }`}
               >
                 No constraints evaluated yet.
@@ -2061,14 +2102,14 @@ ${textToSend}
                 style={{
                   backgroundColor: isDark ? "#13141A" : "#FFFFFF",
                 }}
-                className="w-full min-w-0 max-w-full border border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar font-mono text-xs"
+                className="w-full min-w-0 max-w-full border border-slate-200 dark:border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar font-mono text-xs shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
               >
                 <table className="w-full min-w-[500px] text-left border-collapse">
                   <thead
                     style={{
                       backgroundColor: isDark ? "#090A0D" : "#F8FAFC",
                     }}
-                    className="text-zinc-400 border-b border-white/[0.08] text-[11px]"
+                    className="text-slate-600 dark:text-zinc-400 border-b border-slate-200 dark:border-white/[0.08] text-[11px]"
                   >
                     <tr>
                       <th className="p-3">Constraint</th>
@@ -2087,36 +2128,36 @@ ${textToSend}
                     {resolvedFeasibilityResults.map((r, i) => (
                       <tr
                         key={i}
-                        className={`transition-colors hover:bg-white/[0.03] ${
-                          i !== resolvedFeasibilityResults.length - 1 ? "border-b border-white/[0.04]" : ""
+                        className={`transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.03] ${
+                          i !== resolvedFeasibilityResults.length - 1 ? "border-b border-slate-100 dark:border-white/[0.04]" : ""
                         }`}
                       >
                         <td className="p-3">
-                          <span className="font-semibold text-zinc-200 block">{r.name}</span>
-                          <span className="text-[10px] text-zinc-500 block truncate max-w-[200px]">
+                          <span className="font-semibold text-slate-900 dark:text-zinc-200 block">{r.name}</span>
+                          <span className="text-[10px] text-slate-500 dark:text-zinc-500 block truncate max-w-[200px]">
                             {r.lhsFormula}
                           </span>
                         </td>
-                        <td className="p-3 font-semibold text-sky-400">
+                        <td className="p-3 font-semibold text-[#1D4ED8] dark:text-sky-400">
                           {r.computedLhs !== null ? r.computedLhs.toFixed(1) : "—"}
                         </td>
-                        <td className="p-3 text-zinc-300">
+                        <td className="p-3 text-slate-700 dark:text-zinc-300">
                           {r.op} {r.rhs !== null ? r.rhs.toFixed(1) : "—"}
                         </td>
-                        <td className="p-3 text-zinc-300">
+                        <td className="p-3 text-slate-700 dark:text-zinc-300">
                           {r.slack !== null ? r.slack.toFixed(1) : "—"}
                         </td>
-                        <td className="p-3 text-zinc-400">
+                        <td className="p-3 text-slate-500 dark:text-zinc-400">
                           {r.slackBits !== null ? `${r.slackBits} bits` : "—"}
                         </td>
                         <td className="p-3 text-right">
                           <span
                             className={`px-2 py-0.5 rounded-md font-bold text-[11px] border ${
                               r.satisfied === true
-                                ? "bg-emerald-500/12 text-emerald-300 border-emerald-500/30"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/12 dark:text-emerald-300 dark:border-emerald-500/30"
                                 : r.satisfied === false
-                                ? "bg-amber-500/12 text-amber-300 border-amber-500/30"
-                                : "bg-white/[0.04] text-zinc-500 border-white/[0.06]"
+                                ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/12 dark:text-amber-300 dark:border-amber-500/30"
+                                : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-white/[0.04] dark:text-zinc-500 dark:border-white/[0.06]"
                             }`}
                           >
                             {r.satisfied === true ? "Satisfied" : r.satisfied === false ? "Violated" : "Pending"}
@@ -2137,10 +2178,10 @@ ${textToSend}
         {activeTab === "deploy" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-mono font-semibold text-zinc-200">
+              <h3 className="text-xs font-mono font-semibold text-slate-900 dark:text-zinc-200">
                 Deploy
               </h3>
-              <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+              <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20">
                 Coming soon
               </span>
             </div>
@@ -2149,12 +2190,12 @@ ${textToSend}
               style={{
                 backgroundColor: isDark ? "#13141A" : "#F8FAFC",
               }}
-              className="p-8 sm:p-12 rounded-xl border border-white/[0.08] flex flex-col items-center justify-center text-center space-y-3 font-mono"
+              className="p-8 sm:p-12 rounded-xl border border-slate-200 dark:border-white/[0.08] flex flex-col items-center justify-center text-center space-y-3 font-mono"
             >
-              <div className="w-10 h-10 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+              <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400">
                 <Clock className="w-5 h-5" />
               </div>
-              <div className="text-xs font-semibold text-zinc-200">Feature coming soon, stay tuned</div>
+              <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200">Feature coming soon, stay tuned</div>
             </div>
           </div>
         )}
@@ -2218,8 +2259,8 @@ ${textToSend}
 
               <div className="flex items-center space-x-2 shrink-0">
                 {/* Inline Penalty λ Control synced live with solution.py */}
-                <div className="flex items-center space-x-1.5 px-2 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.08]">
-                  <span className="text-[11px] text-zinc-400">λ:</span>
+                <div className="flex items-center space-x-1.5 px-2 py-0.5 rounded-md bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08]">
+                  <span className="text-[11px] text-slate-600 dark:text-zinc-400">λ:</span>
                   <input
                     type="number"
                     min="0.1"
@@ -2229,7 +2270,7 @@ ${textToSend}
                     className={`w-14 px-1.5 py-0.5 text-[11px] font-mono rounded border outline-none font-semibold ${
                       isDark
                         ? "bg-[#111216] border-white/[0.12] text-zinc-100 focus:border-white/[0.3]"
-                        : "bg-white border-slate-300 text-slate-900"
+                        : "bg-slate-50 focus:bg-white border-slate-300 focus:border-[#2E65BF] text-slate-900"
                     }`}
                     title="QUBO Constraint Penalty Multiplier (λ) — live-updates solution.py"
                   />
@@ -2265,38 +2306,36 @@ ${textToSend}
               />
             </div>
 
-            {/* Collapsible Terminal Drawer */}
+            {/* Collapsible Terminal Drawer — Deliberate Dark Embedded Terminal (#111827) in Light Mode */}
             {showTerminal && (
               <div
                 style={{
-                  backgroundColor: isDark ? "#07080B" : "#F1F5F9",
+                  backgroundColor: isDark ? "#07080B" : "#111827",
                 }}
                 className={`w-full h-44 sm:h-48 border-t flex flex-col shrink-0 overflow-hidden font-mono text-xs ${
-                  isDark ? "border-white/[0.08]" : "border-slate-200"
+                  isDark ? "border-white/[0.08]" : "border-[#1F2937]"
                 }`}
               >
                 {/* Terminal Header */}
                 <div
                   style={{
-                    backgroundColor: isDark ? "#090A0D" : "#E2E8F0",
+                    backgroundColor: isDark ? "#090A0D" : "#1F2937",
                   }}
-                  className={`h-7 px-3 border-b flex items-center justify-between shrink-0 select-none ${
-                    isDark ? "border-white/[0.06] text-zinc-400" : "border-slate-300 text-slate-700"
-                  }`}
+                  className="h-7 px-3 border-b border-white/[0.08] text-slate-300 flex items-center justify-between shrink-0 select-none"
                 >
                   <div className="flex items-center space-x-2 text-[11px]">
-                    <span className="font-semibold text-zinc-200 flex items-center space-x-1.5">
-                      <Terminal className="w-3.5 h-3.5 text-sky-400" />
+                    <span className="font-semibold text-slate-100 flex items-center space-x-1.5">
+                      <Terminal className="w-3.5 h-3.5 text-[#60A5FA]" />
                       <span>Terminal</span>
                     </span>
-                    <span className="text-[10px] text-zinc-500">stdout / stderr</span>
+                    <span className="text-[10px] text-slate-400">stdout / stderr</span>
                   </div>
                   <div className="flex items-center space-x-1.5">
                     {execution && (
                       <button
                         type="button"
                         onClick={() => handleSelectTab("results")}
-                        className="px-2 py-0.5 rounded text-[10px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100 transition-colors cursor-pointer"
+                        className="px-2 py-0.5 rounded text-[10px] bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-slate-100 transition-colors cursor-pointer"
                         title="Open side-by-side Quantum vs. OR-Tools Result comparison"
                       >
                         View Result Comparison →
@@ -2305,7 +2344,7 @@ ${textToSend}
                     <button
                       type="button"
                       onClick={() => setTerminalLogs(() => [])}
-                      className="px-1.5 py-0.5 rounded text-[10px] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-[10px] text-slate-400 hover:text-slate-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
                       title="Clear terminal"
                     >
                       Clear
@@ -2313,7 +2352,7 @@ ${textToSend}
                     <button
                       type="button"
                       onClick={() => setShowTerminal(false)}
-                      className="p-1 rounded text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                      className="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
                       title="Hide terminal"
                     >
                       <ChevronDown className="w-3.5 h-3.5" />
@@ -2324,23 +2363,26 @@ ${textToSend}
                 {/* Terminal Output */}
                 <div className="flex-1 p-2.5 overflow-y-auto space-y-1 text-[11px] leading-relaxed custom-scrollbar select-text">
                   {terminalLogs.length === 0 ? (
-                    <div className="text-zinc-600 text-[10px]">No execution logs yet. Click &quot;Run code&quot; to execute.</div>
+                    <div className="text-slate-500 text-[10px]">No execution logs yet. Click &quot;Run Parallel&quot; to execute.</div>
                   ) : (
                     terminalLogs.map((log, idx) => {
                       const isPrompt = log.startsWith(">");
                       const isOk = log.startsWith("[OK]") || log.includes("optimal") || log.includes("Optimal");
+                      const isWarn = log.startsWith("[WARN]") || log.includes("INFEASIBLE") || log.includes("STOPPED");
                       const isErr = log.startsWith("[ERROR]") || log.startsWith("[FAIL]") || log.startsWith("[STDERR]");
                       return (
                         <div
                           key={idx}
                           className={`${
                             isPrompt
-                              ? "text-sky-300 font-semibold"
+                              ? "text-[#60A5FA] font-semibold"
                               : isOk
-                              ? "text-emerald-400"
+                              ? "text-[#34D399]"
                               : isErr
-                              ? "text-rose-400"
-                              : "text-zinc-300"
+                              ? "text-[#F87171]"
+                              : isWarn
+                              ? "text-[#FBBF24]"
+                              : "text-[#D1D5DB]"
                           }`}
                         >
                           {log}
@@ -2362,9 +2404,9 @@ ${textToSend}
               }`}
             >
               <div className="flex items-center space-x-2">
-                <span className="text-zinc-500 text-[10px]">Python 3.11</span>
-                <span className="text-zinc-600">·</span>
-                <span className="text-zinc-500 text-[10px]">
+                <span className="text-slate-500 dark:text-zinc-500 text-[10px]">Python 3.11</span>
+                <span className="text-slate-300 dark:text-zinc-600">·</span>
+                <span className="text-slate-500 dark:text-zinc-500 text-[10px]">
                   {activeCodeFile === "ortools_baseline.py"
                     ? "ortools.sat.python.cp_model (CP-SAT)"
                     : "dimod / dwave-neal (QUBO)"}
@@ -2375,9 +2417,9 @@ ${textToSend}
                 <button
                   type="button"
                   onClick={() => setShowTerminal((prev) => !prev)}
-                  className="px-2 py-0.5 rounded text-[10px] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors cursor-pointer flex items-center space-x-1"
+                  className="px-2 py-0.5 rounded text-[10px] text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 dark:text-zinc-400 dark:hover:text-zinc-200 dark:hover:bg-white/[0.06] transition-colors cursor-pointer flex items-center space-x-1"
                 >
-                  <Terminal className="w-3 h-3 text-sky-400" />
+                  <Terminal className="w-3 h-3 text-[#2E65BF] dark:text-sky-400" />
                   <span>Terminal {showTerminal ? "(hide)" : "(show)"}</span>
                 </button>
               </div>
@@ -2395,11 +2437,11 @@ ${textToSend}
                 style={{
                   backgroundColor: isDark ? "#0C0D11" : "#F8FAFC",
                 }}
-                className="p-10 rounded-xl border border-dashed border-white/[0.1] text-center space-y-2"
+                className="p-10 rounded-xl border border-dashed border-slate-300 dark:border-white/[0.1] text-center space-y-2"
               >
-                <div className="text-sm font-medium text-zinc-200 font-sans">No execution results yet</div>
-                <p className="text-xs text-zinc-500 font-sans">
-                  Run a problem in Copilot or select an action from the <span className="text-zinc-300 font-mono">Solve</span> menu in the top bar.
+                <div className="text-sm font-medium text-slate-900 dark:text-zinc-200 font-sans">No execution results yet</div>
+                <p className="text-xs text-slate-500 dark:text-zinc-500 font-sans">
+                  Run a problem in Copilot or select an action from the <span className="text-slate-800 dark:text-zinc-300 font-mono">Solve</span> menu in the top bar.
                 </p>
               </div>
             ) : (() => {
@@ -2515,52 +2557,91 @@ ${textToSend}
 
               return (
                 <>
-                  {/* ── ZONE 1: SINGLE HERO VERDICT BANNER ── */}
-                  <div className="pb-5 border-b border-white/[0.08] space-y-2">
+                  {/* ── ZONE 1: SINGLE HERO VERDICT BANNER (Semantic Light Callout: Optimal=Emerald, Infeasible/Gap=Amber Warning, Crash=Red) ── */}
+                  <div
+                    className={`rounded-xl border p-4 space-y-2 ${
+                      overallStatus.tone === "optimal"
+                        ? isDark
+                          ? "bg-emerald-500/[0.05] border-emerald-500/25"
+                          : "bg-[#ECFDF5] border-[#D1FAE5]"
+                        : overallStatus.tone === "error"
+                        ? isDark
+                          ? "bg-rose-500/[0.06] border-rose-500/25"
+                          : "bg-[#FEF2F2] border-[#FECACA]"
+                        : isDark
+                        ? "bg-amber-500/[0.05] border-amber-500/25"
+                        : "bg-[#FFFBEB] border-[#FDE68A]"
+                    }`}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center space-x-2.5">
                         <span
                           className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                             overallStatus.tone === "optimal"
-                              ? "bg-emerald-400"
+                              ? "bg-[#059669] dark:bg-emerald-400"
                               : overallStatus.tone === "error"
-                              ? "bg-rose-400"
-                              : "bg-amber-400"
+                              ? "bg-[#DC2626] dark:bg-rose-400"
+                              : "bg-[#D97706] dark:bg-amber-400"
                           }`}
                         />
-                        <h3 className={`text-sm sm:text-base font-semibold font-sans tracking-tight ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                        <h3
+                          className={`text-sm sm:text-base font-semibold font-sans tracking-tight ${
+                            isDark
+                              ? "text-zinc-100"
+                              : overallStatus.tone === "optimal"
+                              ? "text-[#065F46]"
+                              : overallStatus.tone === "error"
+                              ? "text-[#991B1B]"
+                              : "text-[#92400E]"
+                          }`}
+                        >
                           {verdictTitle}
                         </h3>
                       </div>
-                      <div className="flex items-center space-x-2 text-[11px] font-mono text-zinc-500">
+                      <div className="flex items-center space-x-2 text-[11px] font-mono text-[#64748B] dark:text-zinc-400">
                         <span>λ = {execution.penaltyWeight ?? penaltyLambda}</span>
                         <span>·</span>
                         <span>{typeof execution.numReads === "number" ? execution.numReads.toLocaleString() : "1,000"} reads</span>
                       </div>
                     </div>
-                    <p className="text-[13px] text-zinc-400 leading-relaxed font-sans max-w-3xl">
+                    <p
+                      className={`text-[13px] leading-relaxed font-sans max-w-3xl ${
+                        isDark
+                          ? "text-zinc-300"
+                          : overallStatus.tone === "optimal"
+                          ? "text-[#065F46]/90"
+                          : overallStatus.tone === "error"
+                          ? "text-[#7F1D1D]"
+                          : "text-[#78350F]"
+                      }`}
+                    >
                       {verdictSubtitle}
                     </p>
                   </div>
 
-                  {/* ── ZONE 2: CLEAN 2-COLUMN SOLVER COMPARISON (HAIRLINE DIVIDER, ZERO NESTED BOXES) ── */}
-                  <div
-                    style={{ backgroundColor: isDark ? "#0C0D11" : "#F8FAFC" }}
-                    className="rounded-xl border border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.08]"
-                  >
-                    {/* Left: Quantum (D-Wave QUBO) */}
-                    <div className="p-4 sm:p-5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-400 font-sans">
-                          Quantum Annealing (D-Wave QUBO)
+                  {/* ── ZONE 2: DISTINCT SOLVER COMPARISON CARDS (Quantum = Subtle Violet · Classical = Subtle Cyan) ── */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {/* Left: Quantum (D-Wave QUBO) — Subtle Violet Identity */}
+                    <div
+                      style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
+                      className={`rounded-xl border border-t-2 p-4 sm:p-5 space-y-3 ${
+                        isDark
+                          ? "border-white/[0.08] border-t-violet-400/70"
+                          : "border-[#E2E8F0] border-t-[#7C3AED] shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium font-sans text-[#1E293B] dark:text-zinc-300">
+                          <span className="w-2 h-2 rounded-full bg-[#7C3AED] shrink-0" />
+                          <span>Quantum Annealing · D-Wave QUBO</span>
                         </span>
                         <span
-                          className={`text-[11px] font-mono font-medium ${
+                          className={`text-[11px] font-mono font-semibold ${
                             qNotRun
-                              ? "text-zinc-500"
+                              ? "text-[#94A3B8] dark:text-zinc-500"
                               : isTrivialZero
-                              ? "text-amber-400"
-                              : statusToneTextClass(qSideClass.tone)
+                              ? "text-[#D97706] dark:text-amber-400"
+                              : statusToneTextClass(qSideClass.tone, isDark)
                           }`}
                         >
                           {qNotRun ? "Not run" : isTrivialZero ? "Unconstrained" : qSideClass.label}
@@ -2568,16 +2649,16 @@ ${textToSend}
                       </div>
 
                       <div className="flex items-baseline space-x-2.5">
-                        <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                        <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
                           {qObjDisplay}
                         </span>
-                        <span className="text-[11px] text-zinc-500 font-sans">objective</span>
+                        <span className="text-[11px] text-[#64748B] dark:text-zinc-500 font-sans">objective</span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-zinc-400 pt-1">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#64748B] dark:text-zinc-400 pt-1">
                         <span>
                           Constraints:{" "}
-                          <strong className="text-zinc-200 font-medium">
+                          <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
                             {comp
                               ? `${comp.quantum.constraints_satisfied}/${comp.quantum.constraints_total}`
                               : `${execution.feasible ? totalConstraints : 0}/${totalConstraints}`}
@@ -2585,31 +2666,39 @@ ${textToSend}
                         </span>
                         <span>
                           Time:{" "}
-                          <strong className="text-zinc-200 font-medium">
+                          <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
                             {fmtMs(comp?.quantum?.solve_time_ms)}
                           </strong>
                         </span>
                         {showEnergyNote && (
-                          <span className="text-zinc-500" title="Raw QUBO Hamiltonian energy including penalty">
+                          <span className="text-[#64748B] dark:text-zinc-500" title="Raw QUBO Hamiltonian energy including penalty">
                             Energy: {qEnergyDisplay}
                           </span>
                         )}
                       </div>
                     </div>
 
-                    {/* Right: Classical (Google OR-Tools CP-SAT) */}
-                    <div className="p-4 sm:p-5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-400 font-sans">
-                          Classical Exact (Google OR-Tools)
+                    {/* Right: Classical (Google OR-Tools CP-SAT) — Subtle Cyan Identity */}
+                    <div
+                      style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
+                      className={`rounded-xl border border-t-2 p-4 sm:p-5 space-y-3 ${
+                        isDark
+                          ? "border-white/[0.08] border-t-cyan-400/70"
+                          : "border-[#E2E8F0] border-t-[#0891B2] shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium font-sans text-[#1E293B] dark:text-zinc-300">
+                          <span className="w-2 h-2 rounded-full bg-[#0891B2] shrink-0" />
+                          <span>Classical Exact · Google OR-Tools</span>
                         </span>
                         <span
-                          className={`text-[11px] font-mono font-medium ${
+                          className={`text-[11px] font-mono font-semibold ${
                             cNotRun
-                              ? "text-zinc-500"
+                              ? "text-[#94A3B8] dark:text-zinc-500"
                               : isTrivialZero
-                              ? "text-amber-400"
-                              : statusToneTextClass(cSideClass.tone)
+                              ? "text-[#D97706] dark:text-amber-400"
+                              : statusToneTextClass(cSideClass.tone, isDark)
                           }`}
                         >
                           {cNotRun ? "Not run" : isTrivialZero ? "Unconstrained" : cSideClass.label}
@@ -2617,16 +2706,16 @@ ${textToSend}
                       </div>
 
                       <div className="flex items-baseline space-x-2.5">
-                        <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                        <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
                           {cObjDisplay}
                         </span>
-                        <span className="text-[11px] text-zinc-500 font-sans">objective</span>
+                        <span className="text-[11px] text-[#64748B] dark:text-zinc-500 font-sans">objective</span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-zinc-400 pt-1">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#64748B] dark:text-zinc-400 pt-1">
                         <span>
                           Constraints:{" "}
-                          <strong className="text-zinc-200 font-medium">
+                          <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
                             {comp
                               ? `${comp.classical.constraints_satisfied}/${comp.classical.constraints_total}`
                               : `—/${totalConstraints}`}
@@ -2634,7 +2723,7 @@ ${textToSend}
                         </span>
                         <span>
                           Time:{" "}
-                          <strong className="text-zinc-200 font-medium">
+                          <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
                             {fmtMs(comp?.classical?.solve_time_ms)}
                           </strong>
                         </span>
@@ -2646,7 +2735,7 @@ ${textToSend}
                   {libraryReference && (
                     <div
                       className={`rounded-lg border px-4 py-2.5 text-[12px] font-mono space-y-0.5 ${
-                        isDark ? "border-white/[0.08] text-zinc-400" : "border-slate-200 text-slate-600"
+                        isDark ? "border-white/[0.08] text-zinc-400" : "border-slate-200 bg-slate-50 text-slate-600"
                       }`}
                     >
                       <div>
@@ -2664,17 +2753,17 @@ ${textToSend}
                   {/* ── ZONE 3: UNIFIED DECISION VARIABLES TABLE (ACTIVE FILTER, NO REDUNDANT PILLS) ── */}
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-zinc-300 font-sans">
+                      <span className="text-xs font-medium text-slate-700 dark:text-zinc-300 font-sans">
                         Decision Variables
                       </span>
-                      <div className="flex items-center space-x-1 p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.08] font-sans text-[11px]">
+                      <div className="flex items-center space-x-1 p-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] font-sans text-[11px]">
                         <button
                           type="button"
                           onClick={() => setResultVarFilter("active")}
                           className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
                             resultVarFilter === "active"
-                              ? "bg-white/[0.12] text-zinc-100 font-medium"
-                              : "text-zinc-400 hover:text-zinc-200"
+                              ? "bg-white text-slate-900 font-medium shadow-2xs dark:bg-white/[0.12] dark:text-zinc-100"
+                              : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                           }`}
                         >
                           Active ({activeRows.length})
@@ -2684,8 +2773,8 @@ ${textToSend}
                           onClick={() => setResultVarFilter("all")}
                           className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
                             resultVarFilter === "all"
-                              ? "bg-white/[0.12] text-zinc-100 font-medium"
-                              : "text-zinc-400 hover:text-zinc-200"
+                              ? "bg-white text-slate-900 font-medium shadow-2xs dark:bg-white/[0.12] dark:text-zinc-100"
+                              : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                           }`}
                         >
                           All ({allRows.length})
@@ -2695,10 +2784,10 @@ ${textToSend}
 
                     <div
                       style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
-                      className="w-full border border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar"
+                      className="w-full border border-slate-200 dark:border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
                     >
                       <table className="w-full text-left border-collapse text-xs">
-                        <thead className="text-zinc-500 border-b border-white/[0.08] text-[11px] font-sans">
+                        <thead className="text-slate-600 dark:text-zinc-500 border-b border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-transparent text-[11px] font-sans">
                           <tr>
                             <th className="py-2.5 px-4 font-medium">Variable</th>
                             <th className="py-2.5 px-4 font-medium text-right">Quantum (QUBO)</th>
@@ -2707,10 +2796,10 @@ ${textToSend}
                             )}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/[0.05] font-mono">
+                        <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05] font-mono">
                           {displayedRows.length === 0 ? (
                             <tr>
-                              <td colSpan={comp ? 3 : 2} className="py-6 px-4 text-center text-zinc-500 font-sans">
+                              <td colSpan={comp ? 3 : 2} className="py-6 px-4 text-center text-slate-500 dark:text-zinc-500 font-sans">
                                 No variables selected in this state.
                               </td>
                             </tr>
@@ -2719,15 +2808,15 @@ ${textToSend}
                               const qActive = row.qVal > 0;
                               const cActive = row.cVal !== null && row.cVal > 0;
                               return (
-                                <tr key={row.name} className="hover:bg-white/[0.02]">
-                                  <td className={`py-2.5 px-4 ${qActive || cActive ? "text-zinc-100 font-medium" : "text-zinc-500"}`}>
+                                <tr key={row.name} className="hover:bg-slate-50 dark:hover:bg-white/[0.02]">
+                                  <td className={`py-2.5 px-4 ${qActive || cActive ? "text-slate-900 dark:text-zinc-100 font-medium" : "text-slate-400 dark:text-zinc-500"}`}>
                                     {row.name}
                                   </td>
-                                  <td className={`py-2.5 px-4 text-right ${qActive ? "text-zinc-100 font-semibold" : "text-zinc-600"}`}>
+                                  <td className={`py-2.5 px-4 text-right ${qActive ? "text-slate-900 dark:text-zinc-100 font-semibold" : "text-slate-400 dark:text-zinc-600"}`}>
                                     {row.qVal}
                                   </td>
                                   {comp && (
-                                    <td className={`py-2.5 px-4 text-right ${cActive ? "text-zinc-100 font-semibold" : "text-zinc-600"}`}>
+                                    <td className={`py-2.5 px-4 text-right ${cActive ? "text-slate-900 dark:text-zinc-100 font-semibold" : "text-slate-400 dark:text-zinc-600"}`}>
                                       {row.cVal}
                                     </td>
                                   )}
@@ -2758,27 +2847,27 @@ ${textToSend}
           flexBasis: "35%",
           flexGrow: 0,
           flexShrink: 0,
-          backgroundColor: isDark ? "#090A0D" : "#FFFFFF",
+          backgroundColor: isDark ? "#090A0D" : "#F8FAFC",
         }}
         className="h-full flex flex-col min-w-0 min-h-0 overflow-hidden"
       >
-        {/* Guru AI Header */}
+        {/* Guru AI Header — Quantum Violet Assistant Identity */}
         <div
           style={{
             backgroundColor: isDark ? "#090A0D" : "#F8FAFC",
           }}
           className={`w-full min-w-0 h-11 px-3 sm:px-4 border-b flex items-center justify-between text-xs font-mono shrink-0 ${
-            isDark ? "border-white/[0.08]" : "border-slate-200"
+            isDark ? "border-white/[0.08]" : "border-[#E2E8F0]"
           }`}
         >
           <div className="flex items-center space-x-2">
-            <Sparkles className={`w-4 h-4 ${isDark ? "text-zinc-200" : "text-slate-700"}`} />
-            <span className={`font-semibold ${isDark ? "text-zinc-100" : "text-slate-900"}`}>Guru AI</span>
+            <Sparkles className={`w-4 h-4 ${isDark ? "text-zinc-200" : "text-[#7C3AED]"}`} />
+            <span className={`font-semibold ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>Guru AI</span>
             <span
               className={`text-[10px] px-1.5 py-0.5 rounded border ${
                 isDark
                   ? "bg-white/[0.04] text-zinc-300 border-white/[0.12]"
-                  : "bg-slate-100 text-slate-700 border-slate-300"
+                  : "bg-[#F3E8FF] text-[#6B21A8] border-[#E9D5FF] font-medium"
               }`}
             >
               Formulation Assistant
@@ -2793,14 +2882,14 @@ ${textToSend}
                 activeTab === "code"
                   ? isDark
                     ? "bg-white/[0.08] text-zinc-100 border-white/[0.2]"
-                    : "bg-slate-200 text-slate-900 border-slate-400"
+                    : "bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] font-medium"
                   : isDark
                   ? "bg-white/[0.03] hover:bg-white/[0.07] text-zinc-300 hover:text-white border-white/[0.1]"
-                  : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300"
+                  : "bg-white hover:bg-[#F1F5F9] text-[#475569] hover:text-[#1E293B] border-[#E2E8F0]"
               }`}
               title="Open solution.py in Code Editor tab"
             >
-              <FileCode className={`w-3.5 h-3.5 ${isDark ? "text-zinc-300" : "text-slate-700"}`} />
+              <FileCode className={`w-3.5 h-3.5 ${isDark ? "text-zinc-300" : activeTab === "code" ? "text-[#4F46E5]" : "text-[#64748B]"}`} />
               <span>solution.py</span>
             </button>
           </div>
@@ -2815,16 +2904,16 @@ ${textToSend}
                 className={`w-9 h-9 rounded-full border flex items-center justify-center ${
                   isDark
                     ? "bg-white/[0.04] border-white/[0.12] text-zinc-200"
-                    : "bg-slate-100 border-slate-300 text-slate-700"
+                    : "bg-[#F3E8FF] border-[#E9D5FF] text-[#7C3AED]"
                 }`}
               >
                 <Sparkles className="w-4 h-4" />
               </div>
               <div className="space-y-1 max-w-sm">
-                <div className={`text-xs font-semibold ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                <div className={`text-xs font-semibold ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
                   Guru AI Formulation Assistant
                 </div>
-                <p className="text-[11px] text-zinc-500 leading-relaxed">
+                <p className={`text-[11px] leading-relaxed ${isDark ? "text-zinc-500" : "text-[#64748B]"}`}>
                   Ask questions about your formulation, penalty tuning, constraints, or solver output.
                 </p>
               </div>
@@ -2838,7 +2927,7 @@ ${textToSend}
                     className={`text-[11px] px-3 py-1 rounded-full border transition-all cursor-pointer active:scale-95 ${
                       isDark
                         ? "bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 hover:text-white border-white/[0.1]"
-                        : "bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border-slate-200"
+                        : "bg-white hover:bg-[#EEF2FF] text-[#475569] hover:text-[#3730A3] border-[#E2E8F0] hover:border-[#C7D2FE]"
                     }`}
                   >
                     {p.label}
@@ -2862,7 +2951,7 @@ ${textToSend}
                         msg.sender === "user"
                           ? isDark
                             ? "#111216"
-                            : "#F1F5F9"
+                            : "#EEF2FF"
                           : isDark
                           ? "#0C0D11"
                           : "#FFFFFF",
@@ -2871,18 +2960,18 @@ ${textToSend}
                       msg.sender === "user"
                         ? isDark
                           ? "border-white/[0.14] text-zinc-100"
-                          : "border-slate-300 text-slate-900"
+                          : "border-[#C7D2FE] text-[#27345A]"
                         : isDark
                         ? "border-white/[0.08] text-zinc-200"
-                        : "border-slate-200 text-slate-800"
+                        : "border-[#E2E8F0] text-[#1E293B] shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                     }`}
                   >
                     {msg.sender === "assistant" ? (
                       <div className="space-y-2">
                         <IdeMarkdownRenderer content={msg.text} isDark={isDark} />
                         {msg.suggestedCode && (
-                          <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2">
-                            <span className="text-[10px] text-zinc-400">Suggested Code Update Available</span>
+                          <div className="pt-2 border-t border-[#E2E8F0] dark:border-white/[0.08] flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-[#64748B] dark:text-zinc-400">Suggested Code Update Available</span>
                             <button
                               type="button"
                               onClick={() => {
@@ -2892,7 +2981,7 @@ ${textToSend}
                               className={`px-2 py-1 rounded border text-[10px] font-semibold transition-all cursor-pointer active:scale-95 flex items-center space-x-1 ${
                                 isDark
                                   ? "bg-white/[0.08] hover:bg-white/[0.14] border-white/[0.18] text-zinc-100"
-                                  : "bg-slate-200 hover:bg-slate-300 border-slate-400 text-slate-900"
+                                  : "bg-[#EEF2FF] hover:bg-[#E0E7FF] border-[#C7D2FE] text-[#3730A3]"
                               }`}
                             >
                               <FileCode className="w-3 h-3" />
@@ -2905,13 +2994,13 @@ ${textToSend}
                       <div className="whitespace-pre-wrap">{msg.text}</div>
                     )}
                   </div>
-                  <span className="text-[10px] font-mono text-zinc-500 mt-1 px-1">
+                  <span className="text-[10px] font-mono text-[#94A3B8] dark:text-zinc-500 mt-1 px-1">
                     {msg.timestamp}
                   </span>
                 </div>
               ))}
 
-              {/* Thinking animation */}
+              {/* Thinking animation — Subtle Violet Indicator in Light Mode */}
               {isGuruAiThinking && (
                 <div className="flex flex-col items-start">
                   <div
@@ -2919,10 +3008,12 @@ ${textToSend}
                       backgroundColor: isDark ? "#0C0D11" : "#FFFFFF",
                     }}
                     className={`p-3 rounded-xl border text-xs font-mono flex items-center space-x-2 ${
-                      isDark ? "border-white/[0.08] text-zinc-400" : "border-slate-200 text-slate-600"
+                      isDark
+                        ? "border-white/[0.08] text-zinc-400"
+                        : "border-[#E9D5FF] border-l-[3px] border-l-[#7C3AED] text-[#6B21A8]"
                     }`}
                   >
-                    <RotateCw className="w-3.5 h-3.5 text-zinc-300 animate-spin shrink-0" />
+                    <RotateCw className={`w-3.5 h-3.5 animate-spin shrink-0 ${isDark ? "text-zinc-300" : "text-[#7C3AED]"}`} />
                     <span>Analyzing problem formulation, penalty λ, and solution.py...</span>
                   </div>
                 </div>

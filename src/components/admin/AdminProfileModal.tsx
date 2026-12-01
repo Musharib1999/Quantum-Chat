@@ -50,36 +50,36 @@ export default function AdminProfileModal({ isOpen, onClose, onShowPassword }: A
     return (
         <div
             ref={cardRef}
-            style={{ position: 'fixed', top: '64px', right: '16px', zIndex: 201, width: '260px' }}
-            className="bg-white/95 backdrop-blur-xl border border-[rgb(27,176,206)]/30 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden"
+            style={{ position: 'fixed', top: '64px', right: '16px', zIndex: 201, width: '264px' }}
+            className="bg-white/98 dark:bg-[#191A23]/98 backdrop-blur-xl border border-slate-200 dark:border-white/[0.12] rounded-2xl shadow-[0_20px_48px_-12px_rgba(15,23,42,0.18),0_4px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden"
         >
             {/* Admin Info Header */}
-            <div className="p-5 border-b border-[rgb(27,176,206)]/20">
+            <div className="p-5 border-b border-slate-200/80 dark:border-white/[0.08]">
                 <div className="space-y-3">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-white border border-[rgb(27,176,206)]/20 flex items-center justify-center text-[#0F172A] font-bold">
+                        <div className="w-10 h-10 rounded-xl bg-[#0F172A] dark:bg-zinc-200 flex items-center justify-center text-white dark:text-zinc-950 font-bold">
                             {user?.firstName ? user.firstName[0].toUpperCase() : 'A'}
                         </div>
                         <div className="flex flex-col min-w-0">
-                            <span className="text-sm font-bold text-[#0F172A] truncate">
+                            <span className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
                                 Administrator
                             </span>
-                            <span className="text-[11px] text-slate-500 truncate">{user?.email || 'admin@quantumguru.com'}</span>
+                            <span className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{user?.email || 'admin@quantumguru.com'}</span>
                         </div>
                     </div>
-                    <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-green-50 border border-green-100 w-fit">
-                        <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
-                        <span className="text-[10px] font-bold text-green-600 uppercase tracking-wider text-xs">System Online</span>
+                    <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 dark:bg-emerald-500/12 dark:border-emerald-500/30 w-fit">
+                        <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                        <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">System Online</span>
                     </div>
 
                     {/* API Key Section */}
                     {user?.apiKey && (
-                        <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
-                            <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        <div className="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08] space-y-2">
+                            <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
                                 <span>Master API Key</span>
                             </div>
                             <div className="flex items-center gap-2">
-                                <code className="flex-1 text-[10px] font-mono p-1.5 bg-white border border-slate-200 rounded text-slate-500 truncate">
+                                <code className="flex-1 text-[10px] font-mono p-1.5 bg-white dark:bg-[#090A0D] border border-slate-200 dark:border-white/[0.1] rounded text-slate-700 dark:text-zinc-300 truncate">
                                     {user.apiKey}
                                 </code>
                                 <button 
@@ -87,7 +87,7 @@ export default function AdminProfileModal({ isOpen, onClose, onShowPassword }: A
                                         navigator.clipboard.writeText(user.apiKey || '');
                                         alert("API Key copied!");
                                     }}
-                                    className="p-1.5 hover:bg-slate-100 rounded transition-colors text-slate-400 hover:text-[#3066bb]"
+                                    className="p-1.5 hover:bg-slate-200/70 dark:hover:bg-white/[0.08] rounded transition-colors text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white cursor-pointer"
                                     title="Copy to clipboard"
                                 >
                                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
@@ -101,18 +101,18 @@ export default function AdminProfileModal({ isOpen, onClose, onShowPassword }: A
             <div className="p-2 space-y-1">
                 <button
                     onClick={handlePasswordReset}
-                    className="w-full flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-medium text-[#0F172A] hover:text-[#0F172A] hover:bg-white transition-all"
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/[0.06] transition-all cursor-pointer"
                 >
-                    <Lock size={16} />
+                    <Lock size={15} />
                     <span>Security Settings</span>
                 </button>
 
-                <div className="pt-1 border-t border-slate-50 mt-1">
+                <div className="pt-1 border-t border-slate-200/80 dark:border-white/[0.08] mt-1">
                     <button
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-medium text-[#0F172A] hover:text-red-500 hover:bg-red-50 transition-all font-semibold"
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-semibold text-rose-700 hover:text-rose-800 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-500/10 transition-all cursor-pointer"
                     >
-                        <LogOut size={16} />
+                        <LogOut size={15} />
                         <span>Sign Out</span>
                     </button>
                 </div>

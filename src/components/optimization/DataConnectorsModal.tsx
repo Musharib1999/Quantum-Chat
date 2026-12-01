@@ -190,7 +190,7 @@ export function DataConnectorsModal({
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-md text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05] transition-colors"
+            className="p-1 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-400 dark:hover:text-zinc-200 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -200,10 +200,10 @@ export function DataConnectorsModal({
         <div className="px-5 pt-3 border-b flex items-center space-x-4 text-xs font-mono" style={{ borderColor: colors.border }}>
           <button
             onClick={() => setActiveTab("ingress")}
-            className={`pb-2.5 border-b-2 flex items-center space-x-1.5 transition-colors ${
+            className={`pb-2.5 border-b-2 flex items-center space-x-1.5 transition-colors cursor-pointer ${
               activeTab === "ingress"
-                ? "border-sky-500 text-sky-400 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? "border-[#2E65BF] text-slate-900 dark:border-sky-500 dark:text-sky-400 font-semibold"
+                : "border-transparent text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
             }`}
           >
             <Database className="w-3.5 h-3.5" />
@@ -211,10 +211,10 @@ export function DataConnectorsModal({
           </button>
           <button
             onClick={() => setActiveTab("egress")}
-            className={`pb-2.5 border-b-2 flex items-center space-x-1.5 transition-colors ${
+            className={`pb-2.5 border-b-2 flex items-center space-x-1.5 transition-colors cursor-pointer ${
               activeTab === "egress"
-                ? "border-emerald-500 text-emerald-400 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? "border-emerald-600 text-emerald-700 dark:border-emerald-500 dark:text-emerald-400 font-semibold"
+                : "border-transparent text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
             }`}
           >
             <Download className="w-3.5 h-3.5" />
@@ -232,38 +232,38 @@ export function DataConnectorsModal({
                   <span className="text-[11px] font-mono" style={{ color: colors.textMuted }}>Preset Templates:</span>
                   <button
                     onClick={() => handleSelectSample("knapsack")}
-                    className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors ${
+                    className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors cursor-pointer ${
                       problemType === "knapsack"
-                        ? "bg-sky-500/20 text-sky-400 border-sky-500/40"
-                        : "bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-zinc-200"
+                        ? "bg-[#EFF6FF] text-[#1D4ED8] border-blue-200 dark:bg-sky-500/20 dark:text-sky-400 dark:border-sky-500/40"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:text-slate-900 dark:bg-white/[0.04] dark:text-zinc-400 dark:border-white/[0.08] dark:hover:text-zinc-200"
                     }`}
                   >
                     Knapsack Cargo
                   </button>
                   <button
                     onClick={() => handleSelectSample("portfolio")}
-                    className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors ${
+                    className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors cursor-pointer ${
                       problemType === "portfolio"
-                        ? "bg-sky-500/20 text-sky-400 border-sky-500/40"
-                        : "bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-zinc-200"
+                        ? "bg-[#EFF6FF] text-[#1D4ED8] border-blue-200 dark:bg-sky-500/20 dark:text-sky-400 dark:border-sky-500/40"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:text-slate-900 dark:bg-white/[0.04] dark:text-zinc-400 dark:border-white/[0.08] dark:hover:text-zinc-200"
                     }`}
                   >
                     Clean Energy Portfolio
                   </button>
                   <button
                     onClick={() => handleSelectSample("maxcut")}
-                    className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors ${
+                    className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors cursor-pointer ${
                       problemType === "maxcut"
-                        ? "bg-sky-500/20 text-sky-400 border-sky-500/40"
-                        : "bg-white/[0.04] text-zinc-400 border-white/[0.08] hover:text-zinc-200"
+                        ? "bg-[#EFF6FF] text-[#1D4ED8] border-blue-200 dark:bg-sky-500/20 dark:text-sky-400 dark:border-sky-500/40"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:text-slate-900 dark:bg-white/[0.04] dark:text-zinc-400 dark:border-white/[0.08] dark:hover:text-zinc-200"
                     }`}
                   >
                     Max-Cut Graph Adjacency
                   </button>
                 </div>
 
-                <label className="flex items-center space-x-1.5 px-3 py-1 rounded border cursor-pointer bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.1] text-zinc-300">
-                  <UploadCloud className="w-3.5 h-3.5 text-sky-400" />
+                <label className="flex items-center space-x-1.5 px-3 py-1 rounded border cursor-pointer bg-white hover:bg-slate-50 border-slate-300 text-slate-700 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] dark:border-white/[0.1] dark:text-zinc-300">
+                  <UploadCloud className="w-3.5 h-3.5 text-[#2E65BF] dark:text-sky-400" />
                   <span className="text-[11px] font-mono">Upload CSV</span>
                   <input type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
                 </label>

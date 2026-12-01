@@ -25,8 +25,14 @@ interface EnterpriseChatPaneProps {
   onStopStreaming?: () => void;
   onClearChat: () => void;
   onFocusWorkbench?: () => void;
+  onCompile?: () => void;
+  canCompile?: boolean;
   onRunParallel?: () => void;
+  onRunDwave?: () => void;
+  onRunOrtools?: () => void;
   canRunParallel?: boolean;
+  canRunDwave?: boolean;
+  canRunOrtools?: boolean;
   onOpenProblemVault?: () => void;
   onNewProject?: () => void;
 }
@@ -41,15 +47,29 @@ export function EnterpriseChatPane({
   onStopStreaming,
   onClearChat,
   onFocusWorkbench,
+  onCompile,
+  canCompile = false,
   onRunParallel,
+  onRunDwave,
+  onRunOrtools,
   canRunParallel = false,
+  canRunDwave = false,
+  canRunOrtools = false,
   onOpenProblemVault,
   onNewProject,
 }: EnterpriseChatPaneProps) {
   const [inputText, setInputText] = useState("");
   const [expandedStepsMap, setExpandedStepsMap] = useState<Record<string, boolean>>({});
+  const [openExecMenuMsgId, setOpenExecMenuMsgId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!openExecMenuMsgId) return;
+    const handleOutside = () => setOpenExecMenuMsgId(null);
+    document.addEventListener("click", handleOutside);
+    return () => document.removeEventListener("click", handleOutside);
+  }, [openExecMenuMsgId]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -143,8 +163,12 @@ export function EnterpriseChatPane({
           )
         ) : (
           <div className="max-w-3xl mx-auto w-full space-y-6">
-          {messages.map((msg) => {
+          {messages.map((msg, msgIdx) => {
+            const isLatestAssistant =
+              msg.sender === "assistant" &&
+              messages.slice(msgIdx + 1).every((m) => m.sender !== "assistant");
             const hasSteps = msg.pipelineSteps && msg.pipelineSteps.length > 0;
+            const hasFailedStep = Boolean(msg.pipelineSteps?.some((s) => s.status === "failed"));
             const isStepsExpanded = !!expandedStepsMap[msg.id];
             const activeStep = hasSteps
               ? msg.pipelineSteps!.find((s) => s.status === "running") ||
@@ -162,18 +186,18 @@ export function EnterpriseChatPane({
                   <div className="flex justify-end">
                     <div
                       style={{
-                        backgroundColor: isDark ? "#13151B" : "#F1F5F9",
+                        backgroundColor: isDark ? "#13151B" : "#EEF2FF",
                       }}
                       className={`max-w-[85%] px-4 py-3.5 rounded-xl border text-xs sm:text-[13px] leading-relaxed ${
                         isDark
                           ? "border-white/[0.08] text-zinc-100"
-                          : "border-slate-200 text-slate-900"
+                          : "border-[#DDE4FF] text-[#27345A]"
                       }`}
                     >
                       <div className={`flex items-center justify-between gap-4 text-[10px] font-mono pb-1.5 mb-1.5 border-b ${
-                        isDark ? "text-zinc-500 border-white/[0.06]" : "text-slate-500 border-slate-200/80"
+                        isDark ? "text-zinc-500 border-white/[0.06]" : "text-[#4F46E5]/70 border-[#DDE4FF]"
                       }`}>
-                        <span className={isDark ? "font-medium text-zinc-300" : "font-medium text-slate-700"}>You</span>
+                        <span className={isDark ? "font-medium text-zinc-300" : "font-semibold text-[#3730A3]"}>You</span>
                         <span suppressHydrationWarning>{msg.timestamp}</span>
                       </div>
                       <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
@@ -186,32 +210,62 @@ export function EnterpriseChatPane({
                     {hasSteps && (
                       <div
                         style={{
-                          backgroundColor: isDark ? "#111217" : "#F8FAFC",
+                          backgroundColor: isDark
+                            ? hasFailedStep && !msg.isStreaming
+                              ? "rgba(244, 63, 94, 0.06)"
+                              : "#111217"
+                            : msg.isStreaming
+                            ? "#EEF2FF"
+                            : hasFailedStep
+                            ? "#FEF2F2"
+                            : "#ECFDF5",
                         }}
                         className={`border rounded-lg overflow-hidden font-mono text-[11px] ${
-                          isDark ? "border-white/[0.08]" : "border-slate-200"
+                          isDark
+                            ? hasFailedStep && !msg.isStreaming
+                              ? "border-rose-500/30"
+                              : "border-white/[0.08]"
+                            : msg.isStreaming
+                            ? "border-[#C7D2FE]"
+                            : hasFailedStep
+                            ? "border-[#FECACA]"
+                            : "border-[#D1FAE5]"
                         }`}
                       >
                         <div
                           onClick={() => toggleSteps(msg.id)}
                           className={`px-3.5 py-2 flex items-center justify-between cursor-pointer select-none transition-colors ${
-                            isDark ? "text-zinc-300 hover:text-white" : "text-slate-700 hover:text-slate-950"
+                            isDark
+                              ? hasFailedStep && !msg.isStreaming
+                                ? "text-rose-300 hover:text-rose-200"
+                                : "text-zinc-300 hover:text-white"
+                              : msg.isStreaming
+                              ? "text-[#3730A3] hover:text-[#1E1B4B]"
+                              : hasFailedStep
+                              ? "text-[#991B1B] hover:text-[#7F1D1D]"
+                              : "text-[#065F46] hover:text-[#064E3B]"
                           }`}
                         >
                           <div className="flex items-center space-x-2 min-w-0">
                             {msg.isStreaming ? (
-                              <RotateCw className="w-3.5 h-3.5 text-zinc-400 animate-spin shrink-0" />
+                              <RotateCw className={`w-3.5 h-3.5 animate-spin shrink-0 ${isDark ? "text-zinc-400" : "text-[#4F46E5]"}`} />
+                            ) : hasFailedStep ? (
+                              <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isDark ? "text-rose-400" : "text-[#DC2626]"}`} />
                             ) : (
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isDark ? "text-emerald-400" : "text-[#059669]"}`} />
                             )}
-                            <span className="truncate">
+                            <span className="truncate font-medium">
                               {msg.isStreaming
                                 ? activeStep?.message || activeStep?.title || "Executing optimization pipeline..."
+                                : hasFailedStep
+                                ? "Compilation failed — review details below and retry"
                                 : `Autonomous pipeline converged (${msg.pipelineSteps?.length || 0} stages complete)`}
                             </span>
                           </div>
 
-                          <div className="flex items-center space-x-1 shrink-0 ml-3 text-[10px] text-zinc-500">
+                          <div className={`flex items-center space-x-1 shrink-0 ml-3 text-[10px] ${
+                            isDark ? "text-zinc-500" : msg.isStreaming ? "text-[#4F46E5]" : "text-[#047857]"
+                          }`}>
                             <span>{isStepsExpanded ? "Hide stages" : "View stages"}</span>
                             {isStepsExpanded ? (
                               <ChevronUp className="w-3 h-3" />
@@ -224,7 +278,7 @@ export function EnterpriseChatPane({
                         {/* Expandable Stage Progress Checklist */}
                         {isStepsExpanded && (
                           <div className={`px-3.5 pb-3 pt-2 border-t space-y-1.5 ${
-                            isDark ? "border-white/[0.06] bg-black/25" : "border-slate-200 bg-white"
+                            isDark ? "border-white/[0.06] bg-black/25" : "border-[#D1FAE5] bg-white"
                           }`}>
                             {msg.pipelineSteps!.map((step) => (
                               <div
@@ -233,23 +287,23 @@ export function EnterpriseChatPane({
                               >
                                 <div className="flex items-center space-x-2 min-w-0">
                                   {step.status === "done" ? (
-                                    <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                                    <Check className={`w-3 h-3 shrink-0 ${isDark ? "text-emerald-400" : "text-[#059669]"}`} />
                                   ) : step.status === "running" ? (
-                                    <RotateCw className="w-3 h-3 text-zinc-300 animate-spin shrink-0" />
+                                    <RotateCw className={`w-3 h-3 animate-spin shrink-0 ${isDark ? "text-zinc-300" : "text-[#4F46E5]"}`} />
                                   ) : (
-                                    <span className="w-1.5 h-1.5 rounded-full bg-zinc-600 shrink-0" />
+                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-zinc-600 shrink-0" />
                                   )}
                                   <span
                                     className={`truncate ${
                                       step.status === "running"
-                                        ? isDark ? "text-zinc-100 font-medium" : "text-slate-900 font-medium"
-                                        : isDark ? "text-zinc-400" : "text-slate-600"
+                                        ? isDark ? "text-zinc-100 font-medium" : "text-[#1E293B] font-medium"
+                                        : isDark ? "text-zinc-400" : "text-[#64748B]"
                                     }`}
                                   >
                                     {step.title}
                                   </span>
                                 </div>
-                                <span className="text-zinc-500 capitalize shrink-0 ml-2">
+                                <span className={`capitalize shrink-0 ml-2 ${isDark ? "text-zinc-500" : "text-[#64748B]"}`}>
                                   {step.status}
                                 </span>
                               </div>
@@ -264,28 +318,30 @@ export function EnterpriseChatPane({
                       <div className={`px-4 py-3 rounded-xl border text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap ${
                         isDark
                           ? "bg-[#111217] border-white/[0.08] text-zinc-300"
-                          : "bg-white border-slate-200 text-slate-700"
+                          : "bg-white border-[#E2E8F0] text-[#1E293B] shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                       }`}>
                         {msg.text}
                       </div>
                     )}
 
-                    {/* ── NEUTRAL COMPILED CARD (Shown after Compile, before explicit solver execution) ── */}
+                    {/* ── COMPILED INSIGHT CARD (White surface + 3px Quantum Indigo left accent in Light Mode) ── */}
                     {!hasRealExecution && !msg.isStreaming && msg.compiledSummary && (
                       <div
                         style={{
-                          backgroundColor: isDark ? "#111217" : "#F8FAFC",
+                          backgroundColor: isDark ? "#111217" : "#FFFFFF",
                         }}
                         className={`p-4 rounded-xl border font-mono space-y-3 ${
-                          isDark ? "border-white/[0.09]" : "border-slate-200"
+                          isDark
+                            ? "border-white/[0.09]"
+                            : "border-[#E2E8F0] border-l-[3px] border-l-[#4F46E5] shadow-[0_1px_3px_rgba(15,23,42,0.05)]"
                         }`}
                       >
                         <div className={`flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b ${
-                          isDark ? "border-white/[0.07]" : "border-slate-200/80"
+                          isDark ? "border-white/[0.07]" : "border-[#E2E8F0]"
                         }`}>
                           <div className="flex items-center space-x-2">
-                            <CheckCircle2 className={`w-4 h-4 shrink-0 ${isDark ? "text-zinc-300" : "text-slate-700"}`} />
-                            <span className={`text-xs font-semibold ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                            <CheckCircle2 className={`w-4 h-4 shrink-0 ${isDark ? "text-zinc-300" : "text-[#4F46E5]"}`} />
+                            <span className={`text-xs font-semibold ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
                               Model compiled — run a solver to evaluate
                             </span>
                           </div>
@@ -294,7 +350,7 @@ export function EnterpriseChatPane({
                               <span className={`px-2 py-0.5 rounded border ${
                                 isDark
                                   ? "bg-white/[0.04] border-white/[0.08] text-zinc-300"
-                                  : "bg-white border-slate-200 text-slate-700"
+                                  : "bg-[#F8FAFC] border-[#E2E8F0] text-[#1E293B]"
                               }`}>
                                 {msg.compiledSummary.variablesCount} vars
                               </span>
@@ -303,7 +359,7 @@ export function EnterpriseChatPane({
                               <span className={`px-2 py-0.5 rounded border ${
                                 isDark
                                   ? "bg-white/[0.04] border-white/[0.08] text-zinc-300"
-                                  : "bg-white border-slate-200 text-slate-700"
+                                  : "bg-[#F8FAFC] border-[#E2E8F0] text-[#1E293B]"
                               }`}>
                                 {msg.compiledSummary.constraintsCount} constraints
                               </span>
@@ -312,7 +368,7 @@ export function EnterpriseChatPane({
                               <span className={`px-2 py-0.5 rounded border ${
                                 isDark
                                   ? "bg-white/[0.04] border-white/[0.08] text-zinc-400"
-                                  : "bg-white border-slate-200 text-slate-600"
+                                  : "bg-[#ECFEFF] border-[#A5F3FC] text-[#0E7490]"
                               }`}>
                                 Q {msg.compiledSummary.qMatrixSize}×{msg.compiledSummary.qMatrixSize}
                               </span>
@@ -320,10 +376,10 @@ export function EnterpriseChatPane({
                           </div>
                         </div>
 
-                        <p className={`text-xs font-sans leading-relaxed ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
+                        <p className={`text-xs font-sans leading-relaxed ${isDark ? "text-zinc-400" : "text-[#64748B]"}`}>
                           Mathematical model, Q-matrix, and solver scripts are ready. Click{" "}
-                          <span className={`font-mono text-[11px] ${isDark ? "text-zinc-200" : "text-slate-800"}`}>Run Parallel</span>{" "}
-                          or choose a solver from the top bar to evaluate feasibility and optimality.
+                          <span className={`font-mono text-[11px] font-medium ${isDark ? "text-zinc-200" : "text-[#1E293B]"}`}>Execute</span>{" "}
+                          below to evaluate feasibility and optimality, or inspect the formulation in Workbench.
                         </p>
                       </div>
                     )}
@@ -500,39 +556,187 @@ export function EnterpriseChatPane({
                       </div>
                     )}
 
-                    {/* ── ACTION ROW (Run Parallel + Inspect in workbench) ── */}
-                    {(onFocusWorkbench || (onRunParallel && canRunParallel && !hasRealExecution && !msg.isStreaming && msg.compiledSummary)) && (
-                      <div className="flex items-center justify-end gap-2 pt-0.5">
-                        {onRunParallel && canRunParallel && !hasRealExecution && !msg.isStreaming && msg.compiledSummary && (
-                          <button
-                            type="button"
-                            disabled={isExecuting}
-                            onClick={onRunParallel}
-                            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-[11px] font-mono font-medium border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                              isDark
-                                ? "bg-zinc-100 hover:bg-white border-zinc-100 text-zinc-950"
-                                : "bg-slate-900 hover:bg-slate-800 border-slate-900 text-white"
-                            }`}
-                          >
-                            <span>Run Parallel</span>
-                          </button>
-                        )}
-                        {onFocusWorkbench && (
-                          <button
-                            type="button"
-                            onClick={onFocusWorkbench}
-                            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-[11px] font-mono font-medium border transition-colors cursor-pointer ${
-                              isDark
-                                ? "bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.10] text-zinc-200 hover:text-white"
-                                : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-slate-950"
-                            }`}
-                          >
-                            <span>Inspect in workbench</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    {/* ── CONTEXTUAL INLINE ACTION ROW (Latest assistant card only) ── */}
+                    {/* Pre-compile: [Compile] only (nothing to inspect in Workbench yet) */}
+                    {/* Post-compile: [Compile] + [Execute Parallel | ▾ (D-Wave / OR-Tools / Parallel)] + [Inspect in workbench →] */}
+                    {isLatestAssistant && !msg.isStreaming && (() => {
+                      const isPostCompile = Boolean(msg.compiledSummary || hasRealExecution);
+                      if (!isPostCompile) {
+                        if (!onCompile || !canCompile) return null;
+                        return (
+                          <div className="flex items-center justify-end gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              disabled={isExecuting}
+                              onClick={onCompile}
+                              className={`flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] ${
+                                isDark
+                                  ? "bg-zinc-200 hover:bg-white border-zinc-200 text-zinc-950"
+                                  : "bg-[#0F172A] hover:bg-[#1E293B] border-[#0F172A] text-white shadow-[0_1px_2px_rgba(15,23,42,0.12)]"
+                              }`}
+                            >
+                              <span>Compile</span>
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      const isMenuOpen = openExecMenuMsgId === msg.id;
+                      return (
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                          {onCompile && canCompile && (
+                            <button
+                              type="button"
+                              disabled={isExecuting}
+                              onClick={onCompile}
+                              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-[11px] font-mono font-medium border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                isDark
+                                  ? "bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.10] text-zinc-200 hover:text-white"
+                                  : "bg-white hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#334155] hover:text-[#0F172A]"
+                              }`}
+                            >
+                              <span>Compile</span>
+                            </button>
+                          )}
+
+                          {onRunParallel && canRunParallel && (
+                            <div
+                              className="relative inline-flex"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div
+                                className={`inline-flex items-stretch rounded-lg overflow-hidden border transition-all ${
+                                  isDark
+                                    ? "bg-zinc-200 border-zinc-200 text-zinc-950"
+                                    : "bg-[#0F172A] border-[#0F172A] text-white shadow-[0_1px_2px_rgba(15,23,42,0.12)]"
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  disabled={isExecuting}
+                                  onClick={() => {
+                                    setOpenExecMenuMsgId(null);
+                                    onRunParallel();
+                                  }}
+                                  className={`px-3 py-1.5 text-[11px] font-mono font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                    isDark ? "hover:bg-white" : "hover:bg-[#1E293B]"
+                                  }`}
+                                >
+                                  Execute Parallel
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isExecuting}
+                                  onClick={() =>
+                                    setOpenExecMenuMsgId((prev) => (prev === msg.id ? null : msg.id))
+                                  }
+                                  aria-label="Choose solver execution mode"
+                                  className={`px-1.5 py-1.5 border-l transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                    isDark
+                                      ? "border-zinc-950/15 hover:bg-white"
+                                      : "border-white/15 hover:bg-[#1E293B]"
+                                  }`}
+                                >
+                                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isMenuOpen ? "rotate-180" : ""}`} />
+                                </button>
+                              </div>
+
+                              {isMenuOpen && (
+                                <div
+                                  className={`absolute right-0 bottom-full mb-1.5 w-56 rounded-xl border p-1 z-40 font-mono text-[11px] animate-in fade-in slide-in-from-bottom-1 duration-150 ${
+                                    isDark
+                                      ? "bg-[#191A23] border-white/[0.12] text-zinc-100 shadow-[0_14px_36px_-8px_rgba(0,0,0,0.8)]"
+                                      : "bg-white border-[#CBD5E1] text-[#1E293B] shadow-[0_12px_30px_-6px_rgba(15,23,42,0.16)]"
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={isExecuting}
+                                    onClick={() => {
+                                      setOpenExecMenuMsgId(null);
+                                      onRunParallel();
+                                    }}
+                                    className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors cursor-pointer flex flex-col ${
+                                      isDark
+                                        ? "hover:bg-white/[0.07] text-zinc-100"
+                                        : "hover:bg-[#EEF2FF] text-[#1E293B]"
+                                    }`}
+                                  >
+                                    <span className="font-semibold">Execute Parallel</span>
+                                    <span className={`text-[10px] ${isDark ? "text-zinc-400" : "text-[#64748B]"}`}>
+                                      D-Wave QUBO + Google OR-Tools
+                                    </span>
+                                  </button>
+
+                                  {onRunDwave && (
+                                    <button
+                                      type="button"
+                                      disabled={isExecuting || !canRunDwave}
+                                      onClick={() => {
+                                        setOpenExecMenuMsgId(null);
+                                        onRunDwave();
+                                      }}
+                                      className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex flex-col ${
+                                        isDark
+                                          ? "hover:bg-white/[0.07] text-zinc-200"
+                                          : "hover:bg-[#F5F3FF] text-[#1E293B]"
+                                      }`}
+                                    >
+                                      <span className="inline-flex items-center gap-1.5 font-medium">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED]" />
+                                        <span>Run D-Wave QUBO</span>
+                                      </span>
+                                      <span className={`text-[10px] ${isDark ? "text-zinc-400" : "text-[#64748B]"}`}>
+                                        Simulated Annealing (solution.py)
+                                      </span>
+                                    </button>
+                                  )}
+
+                                  {onRunOrtools && (
+                                    <button
+                                      type="button"
+                                      disabled={isExecuting || !canRunOrtools}
+                                      onClick={() => {
+                                        setOpenExecMenuMsgId(null);
+                                        onRunOrtools();
+                                      }}
+                                      className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex flex-col ${
+                                        isDark
+                                          ? "hover:bg-white/[0.07] text-zinc-200"
+                                          : "hover:bg-[#ECFEFF] text-[#1E293B]"
+                                      }`}
+                                    >
+                                      <span className="inline-flex items-center gap-1.5 font-medium">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-[#0891B2]" />
+                                        <span>Run Google OR-Tools</span>
+                                      </span>
+                                      <span className={`text-[10px] ${isDark ? "text-zinc-400" : "text-[#64748B]"}`}>
+                                        Exact CP-SAT (ortools_baseline.py)
+                                      </span>
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {onFocusWorkbench && (
+                            <button
+                              type="button"
+                              onClick={onFocusWorkbench}
+                              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-[11px] font-mono font-medium border transition-colors cursor-pointer ${
+                                isDark
+                                  ? "bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.10] text-zinc-200 hover:text-white"
+                                  : "bg-white hover:bg-[#EEF2FF] border-[#CBD5E1] hover:border-[#C7D2FE] text-[#334155] hover:text-[#3730A3]"
+                              }`}
+                            >
+                              <span>Inspect in workbench</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>

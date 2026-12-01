@@ -154,7 +154,7 @@ export function StudioHeader({
       return <FileCode className="w-3.5 h-3.5 shrink-0 text-zinc-400" />;
     }
     if (file.endsWith(".py")) {
-      return <FileCode className="w-3.5 h-3.5 shrink-0 text-zinc-300" />;
+      return <FileCode className="w-3.5 h-3.5 shrink-0 text-slate-500 dark:text-zinc-300" />;
     }
     if (file.endsWith(".qasm")) {
       return <Activity className="w-3.5 h-3.5 shrink-0 text-zinc-400" />;

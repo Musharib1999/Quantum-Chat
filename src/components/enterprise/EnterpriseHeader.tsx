@@ -144,8 +144,8 @@ export function EnterpriseHeader({
       style={{
         backgroundColor: isDark ? "#0E0F13" : "#FFFFFF",
       }}
-      className={`relative h-12 border-b pl-2 pr-3.5 flex items-center justify-between gap-4 shrink-0 z-30 shadow-xs transition-colors enterprise-bg-layer-1 ${
-        isDark ? "border-white/[0.08]" : "border-slate-200"
+      className={`relative h-12 border-b pl-2 pr-3.5 flex items-center justify-between gap-4 shrink-0 z-30 transition-colors ${
+        isDark ? "border-white/[0.08] shadow-xs" : "border-[#E2E8F0]"
       }`}
     >
       {/* ── LEFT: Brand Anchor + View Tabs + Project Title (Exact IDE Layout Order & Sizing) ── */}
@@ -179,7 +179,7 @@ export function EnterpriseHeader({
         {onSelectSurfaceMode && (
           <div
             className={`flex items-center space-x-0.5 p-0.5 rounded-lg text-xs font-mono select-none transition-colors shrink-0 ${
-              isDark ? "bg-white/[0.06]" : "bg-slate-100 border border-slate-200/60"
+              isDark ? "bg-white/[0.06]" : "bg-[#F1F5F9] border border-[#E2E8F0]"
             }`}
           >
             <button
@@ -188,10 +188,10 @@ export function EnterpriseHeader({
                 surfaceMode === "copilot"
                   ? isDark
                     ? "bg-white/[0.12] text-white shadow-xs"
-                    : "bg-white text-slate-900 font-semibold shadow-xs"
+                    : "bg-white text-[#3730A3] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-[#4F46E5]/15"
                   : isDark
                   ? "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+                  : "text-[#64748B] hover:text-[#1E293B] hover:bg-white/60"
               }`}
               title="Copilot View"
             >
@@ -203,10 +203,10 @@ export function EnterpriseHeader({
                 surfaceMode === "workbench"
                   ? isDark
                     ? "bg-white/[0.12] text-white shadow-xs"
-                    : "bg-white text-slate-900 font-semibold shadow-xs"
+                    : "bg-white text-[#3730A3] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-[#4F46E5]/15"
                   : isDark
                   ? "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+                  : "text-[#64748B] hover:text-[#1E293B] hover:bg-white/60"
               }`}
               title="Workbench View (Math Deck + Code Studio)"
             >
@@ -218,10 +218,10 @@ export function EnterpriseHeader({
                 surfaceMode === "library"
                   ? isDark
                     ? "bg-white/[0.12] text-white shadow-xs"
-                    : "bg-white text-slate-900 font-semibold shadow-xs"
+                    : "bg-white text-[#3730A3] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-[#4F46E5]/15"
                   : isDark
                   ? "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+                  : "text-[#64748B] hover:text-[#1E293B] hover:bg-white/60"
               }`}
               title="Verified Industry Problem Library"
             >
@@ -238,7 +238,7 @@ export function EnterpriseHeader({
                 isDark ? "bg-white/10" : "bg-slate-200"
               }`}
             />
-            <span className="hidden lg:inline text-xs font-mono text-zinc-400 truncate min-w-0 max-w-[300px]">
+            <span className={`hidden lg:inline text-xs font-mono truncate min-w-0 max-w-[300px] ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
               {activeProblemTitle}
             </span>
           </>
@@ -524,10 +524,10 @@ export function EnterpriseHeader({
                     {user?.name?.[0] || user?.email?.[0] || "U"}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold truncate text-zinc-100">
+                    <p className={`text-xs font-semibold truncate ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
                       {user?.name || "Enterprise User"}
                     </p>
-                    <p className="text-[10px] text-zinc-400 truncate font-mono">
+                    <p className={`text-[10px] truncate font-mono ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
                       {user?.email || "user@enterprise.org"}
                     </p>
                   </div>
@@ -538,9 +538,13 @@ export function EnterpriseHeader({
                     <Link
                       href="/ide"
                       onClick={() => setIsUserMenuOpen(false)}
-                      className="w-full flex items-center space-x-2 px-3 py-2 rounded-lg text-left hover:bg-white/[0.05] text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                      className={`w-full flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                        isDark
+                          ? "hover:bg-white/[0.05] text-zinc-300 hover:text-white"
+                          : "hover:bg-slate-100 text-slate-700 hover:text-slate-900"
+                      }`}
                     >
-                      <Layers className="w-3.5 h-3.5 text-sky-400" />
+                      <Layers className={`w-3.5 h-3.5 ${isDark ? "text-sky-400" : "text-[#2E65BF]"}`} />
                       <span>Circuit IDE</span>
                     </Link>
                   )}
@@ -550,9 +554,13 @@ export function EnterpriseHeader({
                       setIsUserMenuOpen(false);
                       onOpenProfileModal();
                     }}
-                    className="w-full flex items-center space-x-2 px-3 py-2 rounded-lg text-left hover:bg-white/[0.05] text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                    className={`w-full flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                      isDark
+                        ? "hover:bg-white/[0.05] text-zinc-300 hover:text-white"
+                        : "hover:bg-slate-100 text-slate-700 hover:text-slate-900"
+                    }`}
                   >
-                    <UserIcon className="w-3.5 h-3.5 text-sky-400" />
+                    <UserIcon className={`w-3.5 h-3.5 ${isDark ? "text-sky-400" : "text-[#2E65BF]"}`} />
                     <span>Profile & account</span>
                   </button>
 
@@ -561,9 +569,13 @@ export function EnterpriseHeader({
                       setIsUserMenuOpen(false);
                       onOpenReportIssue();
                     }}
-                    className="w-full flex items-center space-x-2 px-3 py-2 rounded-lg text-left hover:bg-white/[0.05] text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                    className={`w-full flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                      isDark
+                        ? "hover:bg-white/[0.05] text-zinc-300 hover:text-white"
+                        : "hover:bg-slate-100 text-slate-700 hover:text-slate-900"
+                    }`}
                   >
-                    <Bug className="w-3.5 h-3.5 text-amber-400" />
+                    <Bug className={`w-3.5 h-3.5 ${isDark ? "text-amber-400" : "text-amber-600"}`} />
                     <span>Report an issue</span>
                   </button>
 
@@ -573,7 +585,11 @@ export function EnterpriseHeader({
                         setIsUserMenuOpen(false);
                         onLogout();
                       }}
-                      className="w-full flex items-center space-x-2 px-3 py-2 rounded-lg text-left hover:bg-rose-500/10 text-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+                      className={`w-full flex items-center space-x-2 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                        isDark
+                          ? "hover:bg-rose-500/10 text-rose-400 hover:text-rose-300"
+                          : "hover:bg-rose-50 text-rose-700 hover:text-rose-800"
+                      }`}
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Sign out</span>
@@ -586,7 +602,11 @@ export function EnterpriseHeader({
         ) : (
           <Link
             href="/login"
-            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-semibold bg-sky-500 hover:bg-sky-400 text-black shadow-xs transition-all cursor-pointer"
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-semibold shadow-xs transition-all cursor-pointer ${
+              isDark
+                ? "bg-zinc-200 hover:bg-white text-zinc-950"
+                : "bg-[#0F172A] hover:bg-[#1E293B] text-white"
+            }`}
           >
             <span>Sign in</span>
           </Link>
@@ -594,37 +614,40 @@ export function EnterpriseHeader({
       </div>
 
       {/* ── QUANTUM GURU NAV-BAR BOTTOM PROGRESS & STATUS HAIRLINE ── */}
+      {/* In Light Mode: clean #E2E8F0 border when idle/finished; 2px Indigo→Violet gliding beam ONLY while actively running */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden"
       >
         {activityStatus === "running" && (
-          /* Full-width gliding Quantum Guru blue beam for both compile & simulation */
-          <div className="relative h-full w-full bg-[#2E65BF]/20">
+          <div className={`relative h-full w-full ${isDark ? "bg-[#2E65BF]/20" : "bg-[#4F46E5]/15"}`}>
             <div
               style={{
                 width: "32%",
-                background:
-                  "linear-gradient(90deg, transparent 0%, #2E65BF 20%, #1BB0CE 62%, #38BDF8 90%, transparent 100%)",
-                boxShadow: "0 0 12px rgba(27, 176, 206, 0.85)",
+                background: isDark
+                  ? "linear-gradient(90deg, transparent 0%, #2E65BF 20%, #1BB0CE 62%, #38BDF8 90%, transparent 100%)"
+                  : "linear-gradient(90deg, transparent 0%, #4F46E5 25%, #7C3AED 65%, #0891B2 92%, transparent 100%)",
+                boxShadow: isDark
+                  ? "0 0 12px rgba(27, 176, 206, 0.85)"
+                  : "0 0 10px rgba(79, 70, 229, 0.45)",
               }}
               className="h-full qg-nav-beam-sweep"
             />
           </div>
         )}
 
-        {activityStatus === "optimal" && (
+        {isDark && activityStatus === "optimal" && (
           <div
             style={{
               background: "linear-gradient(90deg, #059669 0%, #10B981 50%, #34D399 100%)",
               boxShadow: isCompletionFlash ? "0 0 10px rgba(16, 185, 129, 0.7)" : "none",
-              opacity: isCompletionFlash ? 1 : isDark ? 0.42 : 0.55,
+              opacity: isCompletionFlash ? 1 : 0.42,
             }}
             className="h-full w-full transition-opacity duration-700"
           />
         )}
 
-        {activityStatus === "warning" && (
+        {isDark && activityStatus === "warning" && (
           <div
             style={{
               background: "linear-gradient(90deg, #D97706 0%, #F59E0B 50%, #FBBF24 100%)",
@@ -635,12 +658,12 @@ export function EnterpriseHeader({
           />
         )}
 
-        {activityStatus === "error" && (
+        {isDark && activityStatus === "error" && (
           <div
             style={{
               background: "linear-gradient(90deg, #E11D48 0%, #F43F5E 50%, #FB7185 100%)",
               boxShadow: isCompletionFlash ? "0 0 10px rgba(244, 63, 94, 0.75)" : "none",
-              opacity: isCompletionFlash ? 1 : isDark ? 0.55 : 0.7,
+              opacity: isCompletionFlash ? 1 : 0.55,
             }}
             className="h-full w-full transition-opacity duration-700"
           />

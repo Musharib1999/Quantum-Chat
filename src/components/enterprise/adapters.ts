@@ -900,11 +900,13 @@ export function classifySolverSide(
     return { tone: "neutral", label: "NOT RUN" };
   }
   const rawStatus = String(side.status).trim().toUpperCase();
+  if (rawStatus.includes("INFEASIBLE")) {
+    // Mathematical infeasibility is a legitimate solver verdict (warning), not an infrastructure crash
+    return { tone: "warning", label: "INFEASIBLE" };
+  }
   if (ERROR_STATUS_RE.test(rawStatus)) {
     const label = rawStatus.includes("EXECUTION_FAILED")
       ? "EXECUTION FAILED"
-      : rawStatus.includes("INFEASIBLE")
-      ? "INFEASIBLE"
       : rawStatus.includes("TIMEOUT")
       ? "TIMEOUT"
       : "ERROR";
@@ -970,13 +972,21 @@ export function classifyOverallExecution(
     const qRan = qClass.tone !== "neutral";
     const cRan = cClass.tone !== "neutral";
 
+    // Infeasible model verdict (amber warning, not red execution crash)
+    if (
+      (qRan || cRan) &&
+      (qClass.label === "INFEASIBLE" || cClass.label === "INFEASIBLE") &&
+      qClass.tone !== "error" &&
+      cClass.tone !== "error"
+    ) {
+      return { tone: "warning", label: "Infeasible constraint bounds detected" };
+    }
+
     // Hard error if every solver that ran errored/failed
     if ((qRan || cRan) && (!qRan || qClass.tone === "error") && (!cRan || cClass.tone === "error")) {
       const errLabel =
         qClass.label === "EXECUTION FAILED" || cClass.label === "EXECUTION FAILED"
           ? "Execution failed"
-          : qClass.label === "INFEASIBLE" || cClass.label === "INFEASIBLE"
-          ? "Infeasible model"
           : "Solver error";
       return { tone: "error", label: errLabel };
     }
@@ -1033,11 +1043,11 @@ export function statusToneBadgeClass(tone: SolutionStatusTone, isDark: boolean =
     : "bg-slate-100 text-slate-600 border-slate-200";
 }
 
-export function statusToneTextClass(tone: SolutionStatusTone): string {
-  if (tone === "optimal") return "text-emerald-400";
-  if (tone === "warning") return "text-amber-400";
-  if (tone === "error") return "text-rose-400";
-  return "text-zinc-500";
+export function statusToneTextClass(tone: SolutionStatusTone, isDark: boolean = true): string {
+  if (tone === "optimal") return isDark ? "text-emerald-400" : "text-emerald-700";
+  if (tone === "warning") return isDark ? "text-amber-400" : "text-amber-700";
+  if (tone === "error") return isDark ? "text-rose-400" : "text-rose-700";
+  return isDark ? "text-zinc-500" : "text-slate-600";
 }
 
 /** Safely evaluate a linear or quadratic algebraic expression against a variable assignment map. */

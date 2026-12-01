@@ -21,6 +21,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { isDemoRole } from "@/lib/roles";
 import {
   getActiveUserKey,
@@ -104,26 +105,26 @@ const darkColors: ThemeColors = {
 
 const lightColors: ThemeColors = {
   bgSection1: "#FFFFFF",
-  bgSection2: "#EEF2F6",
-  bgSection3: "#F4F7FA",
-  bgMain: "#F1F5F9",
+  bgSection2: "#F1F5F9",
+  bgSection3: "#F8FAFC",
+  bgMain: "#F8FAFC",
   bgHeader: "#FFFFFF",
-  bgSidebar: "#F4F7FA",
-  bgEditor: "#FAFBFC",
-  bgBottomDrawer: "#0B0F17",
-  bgBottomDrawerHeader: "#0E131F",
+  bgSidebar: "#F8FAFC",
+  bgEditor: "#FFFFFF",
+  bgBottomDrawer: "#111827",
+  bgBottomDrawerHeader: "#1F2937",
   bgCard: "#FFFFFF",
   bgInput: "#FFFFFF",
-  bgPill: "#EEF2F6",
+  bgPill: "#F1F5F9",
   border: "#E2E8F0",
-  borderSection2: "#E2E8F0",
+  borderSection2: "#CBD5E1",
   borderSubtle: "#E2E8F0",
-  textPrimary: "#172033",
-  textMuted: "#526174",
-  textCyan: "#087FC3",
-  textEmerald: "#009B72",
+  textPrimary: "#1E293B",
+  textMuted: "#64748B",
+  textCyan: "#0891B2",
+  textEmerald: "#059669",
   textAmber: "#D97706",
-  textSkyBlue: "#087FC3",
+  textSkyBlue: "#4F46E5",
 };
 
 const DEFAULT_VARIABLES = ["Wind_A", "Solar_B", "Battery_C", "Hydro_D"];
@@ -1163,33 +1164,8 @@ export default function QuantumGuruStudioPage() {
     }
   }, [userKey]);
 
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const isDark = theme === "dark";
+  const { isDark, toggleTheme: handleToggleTheme } = useTheme();
   const colors = isDark ? darkColors : lightColors;
-
-  // Persist theme to localStorage and keep DOM synchronized across reloads
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("qg_theme") as "dark" | "light" | null;
-      if (saved === "light" || saved === "dark") {
-        setTheme(saved);
-        document.documentElement.classList.toggle("dark", saved === "dark");
-        document.documentElement.setAttribute("data-theme", saved);
-      }
-    } catch (e) {}
-  }, []);
-
-  const handleToggleTheme = () => {
-    setTheme((prev) => {
-      const nextTheme = prev === "dark" ? "light" : "dark";
-      try {
-        localStorage.setItem("qg_theme", nextTheme);
-        document.documentElement.classList.toggle("dark", nextTheme === "dark");
-        document.documentElement.setAttribute("data-theme", nextTheme);
-      } catch (e) {}
-      return nextTheme;
-    });
-  };
 
   const handleLogout = () => {
     try {

@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 interface StudioPillar {
@@ -21,6 +22,21 @@ export default function LandingPage() {
   const { isAuthenticated } = useAuth();
   const router = useRouter();
   const [restrictedModalInfo, setRestrictedModalInfo] = useState<{ title: string; description: string } | null>(null);
+  const [launchingTarget, setLaunchingTarget] = useState<string | null>(null);
+
+  // Prefetch studio/login routes in the background so Launch Studio feels instantaneous
+  useEffect(() => {
+    router.prefetch('/ide');
+    router.prefetch('/enterprise');
+    router.prefetch('/login');
+  }, [router]);
+
+  // Safety reset in case navigation is cancelled
+  useEffect(() => {
+    if (!launchingTarget) return;
+    const t = setTimeout(() => setLaunchingTarget(null), 12000);
+    return () => clearTimeout(t);
+  }, [launchingTarget]);
 
   const pillars: StudioPillar[] = [
     {
@@ -99,7 +115,9 @@ export default function LandingPage() {
     }
   ];
 
-  const handleNavigate = (path: string) => {
+  const handleNavigate = (path: string, targetId: string = 'studio') => {
+    if (launchingTarget) return;
+    setLaunchingTarget(targetId);
     if (!isAuthenticated) {
       router.push(`/login?redirect=${encodeURIComponent(path)}`);
     } else {
@@ -109,7 +127,7 @@ export default function LandingPage() {
 
   const handlePillarClick = (pillar: StudioPillar) => {
     if (pillar.isAvailable && pillar.route) {
-      handleNavigate(pillar.route);
+      handleNavigate(pillar.route, pillar.id);
     } else {
       setRestrictedModalInfo({
         title: pillar.title,
@@ -126,7 +144,25 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen font-sans text-slate-900 selection:bg-blue-100" style={{ backgroundColor: "#F8FAFC" }}>
+    <div className="relative min-h-screen font-sans text-slate-900 selection:bg-indigo-100" style={{ backgroundColor: "#F8FAFC" }}>
+
+      {/* Signature 2px Top-of-Viewport Gliding Beam when Launching Studio */}
+      {launchingTarget && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-x-0 top-0 h-[2.5px] z-[100] overflow-hidden bg-[#4F46E5]/15 pointer-events-none"
+        >
+          <div
+            style={{
+              width: '34%',
+              background:
+                'linear-gradient(90deg, transparent 0%, #4F46E5 25%, #7C3AED 62%, #0891B2 90%, transparent 100%)',
+              boxShadow: '0 0 12px rgba(79, 70, 229, 0.55)',
+            }}
+            className="h-full qg-nav-beam-sweep"
+          />
+        </div>
+      )}
 
       {/* Top Left Corner Logo */}
       <header className="absolute top-6 left-6 md:top-8 md:left-10 z-20 flex items-center">
@@ -162,22 +198,22 @@ export default function LandingPage() {
         </button>
 
         <button
-          onClick={() => handleNavigate('/ide')}
-          style={{
-            padding: '8px 18px',
-            borderRadius: '10px',
-            fontSize: '13px',
-            fontWeight: 600,
-            backgroundColor: '#2E65BF',
-            color: '#ffffff',
-            border: 'none',
-            cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(46, 101, 191, 0.25)',
-            transition: 'all 0.2s'
-          }}
-          className="hover:bg-[#255299] active:scale-[0.98]"
+          type="button"
+          disabled={Boolean(launchingTarget)}
+          onClick={() => handleNavigate('/ide', 'nav')}
+          className="group inline-flex items-center justify-center gap-2 px-[18px] py-2 rounded-[10px] text-[13px] font-semibold bg-[#0F172A] hover:bg-[#1E293B] text-white shadow-[0_2px_10px_rgba(15,23,42,0.18)] hover:shadow-[0_6px_18px_rgba(15,23,42,0.24)] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-85 disabled:cursor-wait disabled:hover:translate-y-0"
         >
-          Launch Studio
+          {launchingTarget === 'nav' ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-300" />
+              <span>Launching…</span>
+            </>
+          ) : (
+            <>
+              <span>Launch Studio</span>
+              <span className="inline-block transition-transform duration-150 group-hover:translate-x-0.5">→</span>
+            </>
+          )}
         </button>
       </nav>
 
@@ -263,25 +299,25 @@ export default function LandingPage() {
               An AI-native platform to formulate, build, optimize, and execute quantum solutions — without in-house quantum talent or custom plumbing.
             </p>
 
-            {/* Hero CTA Button (Zero Icons) */}
+            {/* Hero CTA Button */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '32px' }}>
               <button
-                onClick={() => handleNavigate('/ide')}
-                style={{
-                  padding: '14px 28px',
-                  backgroundColor: '#2E65BF',
-                  color: '#ffffff',
-                  fontSize: '14px',
-                  fontWeight: 600,
-                  borderRadius: '12px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 14px rgba(46, 101, 191, 0.25)',
-                  transition: 'all 0.2s'
-                }}
-                className="hover:bg-[#255299] active:scale-[0.98]"
+                type="button"
+                disabled={Boolean(launchingTarget)}
+                onClick={() => handleNavigate('/ide', 'hero')}
+                className="group inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl text-sm font-semibold bg-[#0F172A] hover:bg-[#1E293B] text-white shadow-[0_6px_20px_rgba(15,23,42,0.20)] hover:shadow-[0_10px_28px_rgba(79,70,229,0.26)] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-85 disabled:cursor-wait disabled:hover:translate-y-0"
               >
-                Launch Quantum Studio →
+                {launchingTarget === 'hero' ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-indigo-300" />
+                    <span>Launching Quantum Studio…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Launch Quantum Studio</span>
+                    <span className="inline-block transition-transform duration-150 group-hover:translate-x-1">→</span>
+                  </>
+                )}
               </button>
             </div>
 
@@ -514,8 +550,15 @@ export default function LandingPage() {
 
                 {/* Bottom CTA Text */}
                 <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '12px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: pillar.accentColor }}>
-                    {pillar.ctaText}
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: pillar.accentColor }} className="inline-flex items-center gap-1.5">
+                    {launchingTarget === pillar.id ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Launching Studio…</span>
+                      </>
+                    ) : (
+                      pillar.ctaText
+                    )}
                   </span>
                 </div>
               </div>
@@ -652,22 +695,22 @@ export default function LandingPage() {
           </p>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', flexWrap: 'wrap' }}>
             <button
-              onClick={() => handleNavigate('/ide')}
-              style={{
-                padding: '14px 28px',
-                backgroundColor: '#2E65BF',
-                color: '#ffffff',
-                fontSize: '14px',
-                fontWeight: 600,
-                borderRadius: '10px',
-                border: 'none',
-                cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(46, 101, 191, 0.35)',
-                transition: 'all 0.2s'
-              }}
-              className="hover:bg-[#255299] active:scale-[0.98]"
+              type="button"
+              disabled={Boolean(launchingTarget)}
+              onClick={() => handleNavigate('/ide', 'footer')}
+              className="group inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-[10px] text-sm font-semibold bg-[#4F46E5] hover:bg-[#4338CA] text-white shadow-[0_6px_20px_rgba(79,70,229,0.38)] hover:shadow-[0_10px_28px_rgba(79,70,229,0.52)] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] transition-all duration-150 cursor-pointer disabled:opacity-85 disabled:cursor-wait disabled:hover:translate-y-0"
             >
-              Launch Quantum Studio →
+              {launchingTarget === 'footer' ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-indigo-100" />
+                  <span>Launching Quantum Studio…</span>
+                </>
+              ) : (
+                <>
+                  <span>Launch Quantum Studio</span>
+                  <span className="inline-block transition-transform duration-150 group-hover:translate-x-1">→</span>
+                </>
+              )}
             </button>
           </div>
         </section>

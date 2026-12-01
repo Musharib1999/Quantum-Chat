@@ -188,15 +188,19 @@ print("Optimal Bitstring:", solution.get("assignments"))`;
         {/* Navigation Tabs */}
         <div
           className={`flex items-center px-6 border-b shrink-0 space-x-6 text-xs font-mono ${
-            isDark ? "border-white/[0.08] bg-[#0E0F14]" : "border-slate-100 bg-white"
+            isDark ? "border-white/[0.08] bg-[#0E0F14]" : "border-slate-200 bg-[#F8FAFC]"
           }`}
         >
           <button
             onClick={() => setActiveTab("api")}
-            className={`py-3 border-b-2 transition-colors flex items-center space-x-2 ${
+            className={`py-3 border-b-2 transition-colors flex items-center space-x-2 cursor-pointer ${
               activeTab === "api"
-                ? "border-sky-500 text-sky-400 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-500 text-sky-400 font-semibold"
+                  : "border-[#2E65BF] text-slate-900 font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-slate-600 hover:text-slate-900"
             }`}
           >
             <Terminal className="w-3.5 h-3.5" />
@@ -204,10 +208,14 @@ print("Optimal Bitstring:", solution.get("assignments"))`;
           </button>
           <button
             onClick={() => setActiveTab("python")}
-            className={`py-3 border-b-2 transition-colors flex items-center space-x-2 ${
+            className={`py-3 border-b-2 transition-colors flex items-center space-x-2 cursor-pointer ${
               activeTab === "python"
-                ? "border-sky-500 text-sky-400 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-500 text-sky-400 font-semibold"
+                  : "border-[#2E65BF] text-slate-900 font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-slate-600 hover:text-slate-900"
             }`}
           >
             <Cpu className="w-3.5 h-3.5" />
@@ -215,10 +223,14 @@ print("Optimal Bitstring:", solution.get("assignments"))`;
           </button>
           <button
             onClick={() => setActiveTab("connectors")}
-            className={`py-3 border-b-2 transition-colors flex items-center space-x-2 ${
+            className={`py-3 border-b-2 transition-colors flex items-center space-x-2 cursor-pointer ${
               activeTab === "connectors"
-                ? "border-sky-500 text-sky-400 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-500 text-sky-400 font-semibold"
+                  : "border-[#2E65BF] text-slate-900 font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-slate-600 hover:text-slate-900"
             }`}
           >
             <Database className="w-3.5 h-3.5" />
@@ -226,10 +238,14 @@ print("Optimal Bitstring:", solution.get("assignments"))`;
           </button>
           <button
             onClick={() => setActiveTab("test")}
-            className={`py-3 border-b-2 transition-colors flex items-center space-x-2 ${
+            className={`py-3 border-b-2 transition-colors flex items-center space-x-2 cursor-pointer ${
               activeTab === "test"
-                ? "border-sky-500 text-sky-400 font-semibold"
-                : "border-transparent text-zinc-400 hover:text-zinc-200"
+                ? isDark
+                  ? "border-sky-500 text-sky-400 font-semibold"
+                  : "border-[#2E65BF] text-slate-900 font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-slate-600 hover:text-slate-900"
             }`}
           >
             <Zap className="w-3.5 h-3.5" />
@@ -242,24 +258,24 @@ print("Optimal Bitstring:", solution.get("assignments"))`;
           {/* Hardware & Security Specs Strip */}
           <div
             className={`p-3.5 rounded-xl border grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono ${
-              isDark ? "bg-white/[0.02] border-white/[0.08]" : "bg-slate-50 border-slate-200"
+              isDark ? "bg-white/[0.02] border-white/[0.08]" : "bg-[#F8FAFC] border-slate-200"
             }`}
           >
             <div>
-              <span className="text-[10px] block text-zinc-400">Target Solver</span>
-              <span className="font-semibold text-sky-400">D-Wave Advantage 4.1</span>
+              <span className="text-[10px] block text-slate-500 dark:text-zinc-400">Target Solver</span>
+              <span className="font-semibold text-[#1D4ED8] dark:text-sky-400">D-Wave Advantage 4.1</span>
             </div>
             <div>
-              <span className="text-[10px] block text-zinc-400">Cold Start Latency</span>
-              <span className="font-semibold text-emerald-400">&lt; 180 ms</span>
+              <span className="text-[10px] block text-slate-500 dark:text-zinc-400">Cold Start Latency</span>
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">&lt; 180 ms</span>
             </div>
             <div>
-              <span className="text-[10px] block text-zinc-400">Penalty Multiplier (λ)</span>
-              <span className="font-semibold text-amber-400">{penaltyLambda.toFixed(1)}x</span>
+              <span className="text-[10px] block text-slate-500 dark:text-zinc-400">Penalty Multiplier (λ)</span>
+              <span className="font-semibold text-amber-700 dark:text-amber-400">{penaltyLambda.toFixed(1)}x</span>
             </div>
             <div>
-              <span className="text-[10px] block text-zinc-400">Security / Isolation</span>
-              <span className="font-semibold text-zinc-300">Ephemeral Sandboxed</span>
+              <span className="text-[10px] block text-slate-500 dark:text-zinc-400">Security / Isolation</span>
+              <span className="font-semibold text-slate-800 dark:text-zinc-300">Ephemeral Sandboxed</span>
             </div>
           </div>
 
@@ -267,23 +283,23 @@ print("Optimal Bitstring:", solution.get("assignments"))`;
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-xs font-semibold font-mono uppercase tracking-wider text-zinc-400">
+                  <h3 className="text-xs font-semibold font-mono uppercase tracking-wider text-slate-700 dark:text-zinc-400">
                     HTTP Microservice Endpoint
                   </h3>
-                  <p className="text-xs text-zinc-500 font-mono pt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-zinc-500 font-mono pt-0.5">
                     Trigger solving runs programmatically from any backend or workflow.
                   </p>
                 </div>
                 <button
                   onClick={() => handleCopy(curlSnippet, "curl")}
-                  className="flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-mono bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-200 transition-colors"
+                  className="flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-mono bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] dark:border-white/[0.1] dark:text-zinc-200 transition-colors cursor-pointer"
                 >
-                  {copiedKey === "curl" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedKey === "curl" ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedKey === "curl" ? "Copied" : "Copy cURL"}</span>
                 </button>
               </div>
 
-              <div className="relative rounded-xl border border-white/[0.1] bg-black/60 p-4 font-mono text-xs overflow-x-auto text-zinc-200">
+              <div className="relative rounded-xl border border-slate-200 dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-black/60 p-4 font-mono text-xs overflow-x-auto text-slate-800 dark:text-zinc-200">
                 <pre>{curlSnippet}</pre>
               </div>
             </div>
@@ -293,23 +309,23 @@ print("Optimal Bitstring:", solution.get("assignments"))`;
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-xs font-semibold font-mono uppercase tracking-wider text-zinc-400">
+                  <h3 className="text-xs font-semibold font-mono uppercase tracking-wider text-slate-700 dark:text-zinc-400">
                     Python Enterprise Integration
                   </h3>
-                  <p className="text-xs text-zinc-500 font-mono pt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-zinc-500 font-mono pt-0.5">
                     Invoke via your data engineering pipelines (Airflow, Dagster, Celery).
                   </p>
                 </div>
                 <button
                   onClick={() => handleCopy(pythonSnippet, "python")}
-                  className="flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-mono bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-200 transition-colors"
+                  className="flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-mono bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] dark:border-white/[0.1] dark:text-zinc-200 transition-colors cursor-pointer"
                 >
-                  {copiedKey === "python" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedKey === "python" ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedKey === "python" ? "Copied" : "Copy Code"}</span>
                 </button>
               </div>
 
-              <div className="relative rounded-xl border border-white/[0.1] bg-black/60 p-4 font-mono text-xs overflow-x-auto text-zinc-200">
+              <div className="relative rounded-xl border border-slate-200 dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-black/60 p-4 font-mono text-xs overflow-x-auto text-slate-800 dark:text-zinc-200">
                 <pre>{pythonSnippet}</pre>
               </div>
             </div>

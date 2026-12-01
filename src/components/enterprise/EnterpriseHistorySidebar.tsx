@@ -102,8 +102,8 @@ export function EnterpriseHistorySidebar({
         </div>
 
         {/* Projects List */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-0.5 custom-scrollbar">
-          <div className="px-2 py-1 text-[10.5px] font-mono text-zinc-500 flex items-center justify-between">
+        <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1 custom-scrollbar">
+          <div className={`px-2 py-1 text-[11px] font-mono tracking-[0.04em] flex items-center justify-between ${isDark ? "text-zinc-500" : "text-[#94A3B8]"}`}>
             <span>Projects ({filteredProjects.length})</span>
           </div>
 
@@ -113,24 +113,24 @@ export function EnterpriseHistorySidebar({
               <button
                 key={proj.id}
                 onClick={() => onSelectProject(proj.id)}
-                className={`w-full flex flex-col text-left px-2.5 py-2 rounded-lg text-xs font-mono transition-colors cursor-pointer border ${
+                className={`w-full flex flex-col text-left px-2.5 py-2 rounded-lg text-xs font-mono transition-all cursor-pointer border ${
                   isActive
                     ? isDark
                       ? "bg-white/[0.05] text-zinc-100 border-white/[0.10]"
-                      : "bg-white text-slate-900 border-slate-200 shadow-2xs"
+                      : "bg-white text-[#1E293B] border-[#CBD5E1] border-l-[3px] border-l-[#4F46E5] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
                     : isDark
                     ? "border-transparent text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.025]"
-                    : "border-transparent hover:bg-slate-200/60 text-slate-600 hover:text-slate-900"
+                    : "border-transparent bg-transparent hover:bg-[#F1F5F9] text-[#475569] hover:text-[#1E293B]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 w-full">
-                  <span className={`font-medium truncate ${isActive ? (isDark ? "text-zinc-100" : "text-slate-900") : isDark ? "text-zinc-400" : "text-slate-700"}`}>
+                  <span className={`truncate ${isActive ? (isDark ? "font-medium text-zinc-100" : "font-semibold text-[#1E293B]") : isDark ? "font-medium text-zinc-400" : "font-medium text-[#334155]"}`}>
                     {proj.title}
                   </span>
-                  {isActive && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isDark ? "bg-zinc-200" : "bg-slate-900"}`} />}
+                  {isActive && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isDark ? "bg-zinc-200" : "bg-[#4F46E5]"}`} />}
                 </div>
-                <div className="flex items-center justify-between w-full text-[10px] text-zinc-500 pt-0.5">
-                  <span className="truncate">{proj.domain}</span>
+                <div className={`flex items-center justify-between w-full text-[10.5px] pt-0.5 ${isDark ? "text-zinc-500" : "text-[#94A3B8]"}`}>
+                  <span className="truncate tracking-[0.02em]">{proj.domain}</span>
                   <span suppressHydrationWarning>{proj.updatedAt}</span>
                 </div>
               </button>

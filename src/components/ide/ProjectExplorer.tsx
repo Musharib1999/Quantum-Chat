@@ -99,7 +99,7 @@ export function ProjectExplorer({
       </div>
 
       {/* SLA & Config Summary Pill at Bottom of Explorer */}
-      <div className="mt-auto p-3 border-t border-white/[0.06] text-[10px] font-mono space-y-1 text-zinc-500">
+      <div className="mt-auto p-3 border-t border-slate-200 dark:border-white/[0.06] text-[10px] font-mono space-y-1 text-slate-500 dark:text-zinc-500">
         <div className="flex justify-between">
           <span>Target SLA:</span>
           <span className="text-zinc-400">P95 &lt; 50ms</span>

@@ -8,6 +8,7 @@ import { EnterpriseChatPane } from "@/components/enterprise/EnterpriseChatPane";
 import type { LibraryDetail } from "@/lib/problemLibrary";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
+import { useTheme } from "@/context/ThemeContext";
 import { isDemoRole } from "@/lib/roles";
 
 // Heavy surfaces & modals are code-split so the Copilot shell becomes interactive without
@@ -188,8 +189,8 @@ function readSavedActiveProjectId(): string | null {
 export default function EnterpriseStudioPage() {
   const { user, isAuthenticated, isInitializing, logout } = useAuth();
   const { showToast } = useToast();
+  const { isDark, toggleTheme } = useTheme();
   const isDemoUser = isDemoRole(user?.role);
-  const [isDark, setIsDark] = useState(true);
   const [isMounted, setIsMounted] = useState(false);
   const [hasLoadedFromDb, setHasLoadedFromDb] = useState(false);
   const dbSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -200,14 +201,6 @@ export default function EnterpriseStudioPage() {
       window.location.replace("/login?redirect=/enterprise");
     }
   }, [isInitializing, isAuthenticated]);
-
-  // Synchronize document root data-theme and dark class
-  useEffect(() => {
-    if (typeof document !== "undefined") {
-      document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-      document.documentElement.classList.toggle("dark", isDark);
-    }
-  }, [isDark]);
 
   const [surfaceMode, setSurfaceMode] = useState<SurfaceMode>("copilot");
   const [mountedSurfaces, setMountedSurfaces] = useState<{ workbench: boolean; library: boolean }>({
@@ -635,7 +628,7 @@ export default function EnterpriseStudioPage() {
         id: `bot_${Date.now()}`,
         sender: "assistant",
         timestamp: ts,
-        text: `Instantiated "${cleanName}" from Problem Vault template "${problem.title}" (best known value: ${problem.bestKnown.value}). Select Solve > Compile to formulate it, then Run Parallel to compare D-Wave QUBO with Google OR-Tools.`,
+        text: `Instantiated "${cleanName}" from Problem Vault template "${problem.title}" (best known value: ${problem.bestKnown.value}). Click Compile below to formulate the mathematical model, Q-matrix, and solver scripts.`,
       },
     ];
     setProjects((prev) => [proj, ...prev]);
@@ -666,7 +659,11 @@ export default function EnterpriseStudioPage() {
   };
 
   // Natural language chat execution
-  const handleSendMessage = async (text: string, penaltyOverride?: number) => {
+  const handleSendMessage = async (
+    text: string,
+    penaltyOverride?: number,
+    options?: { skipUserBubble?: boolean }
+  ) => {
     if (!text.trim()) return;
     if (currentProject.isStub) {
       showToast("Project is still loading — please wait a moment.", "info");
@@ -722,6 +719,9 @@ export default function EnterpriseStudioPage() {
     setProjects((prev) =>
       prev.map((proj) => {
         if (proj.id !== activeProjectId) return proj;
+        const lastUserMsg = [...proj.messages].reverse().find((m) => m.sender === "user");
+        const shouldSkipUser =
+          Boolean(options?.skipUserBubble) && lastUserMsg?.text?.trim() === normText;
         return {
           ...proj,
           updatedAt: Date.now(),
@@ -730,7 +730,9 @@ export default function EnterpriseStudioPage() {
             proj.title === "New optimization model" || proj.title.startsWith("New ")
               ? text.slice(0, 38).trim() + "..."
               : proj.title,
-          messages: [...proj.messages, userMsg, initialBotMsg],
+          messages: shouldSkipUser
+            ? [...proj.messages, initialBotMsg]
+            : [...proj.messages, userMsg, initialBotMsg],
         };
       })
     );
@@ -1019,7 +1021,9 @@ export default function EnterpriseStudioPage() {
       if (textToSolve) {
         setIsSolving(true);
         try {
-          await handleSendMessage(textToSolve, useAutoPenalty ? undefined : currentLambda);
+          await handleSendMessage(textToSolve, useAutoPenalty ? undefined : currentLambda, {
+            skipUserBubble: true,
+          });
         } finally {
           setIsSolving(false);
         }
@@ -1527,7 +1531,7 @@ export default function EnterpriseStudioPage() {
       {/* ── TOP NAVIGATION BAR ── */}
       <EnterpriseHeader
         isDark={isDark}
-        onToggleTheme={() => setIsDark((prev) => !prev)}
+        onToggleTheme={toggleTheme}
         onOpenDeployModal={() => setIsDeployModalOpen(true)}
         onOpenReportIssue={() => setIsIssueModalOpen(true)}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
@@ -1579,13 +1583,14 @@ export default function EnterpriseStudioPage() {
               maxWidth: "280px",
               flexBasis: "268px",
               flexShrink: 0,
-              backgroundColor: isDark ? "#090A0D" : "#FFFFFF",
             }}
-            className="h-full flex flex-col min-w-0 border-r border-white/[0.08] overflow-hidden enterprise-bg-layer-1"
+            className={`h-full flex flex-col min-w-0 border-r overflow-hidden enterprise-bg-layer-1 ${
+              isDark ? "border-white/[0.08]" : "border-slate-200"
+            }`}
           >
             <EnterpriseHistorySidebar
               isDark={isDark}
-              onToggleTheme={() => setIsDark((prev) => !prev)}
+              onToggleTheme={toggleTheme}
               projects={projectEntries}
               activeProjectId={activeProjectId}
               onSelectProject={handleSelectProject}
@@ -1599,7 +1604,7 @@ export default function EnterpriseStudioPage() {
           {/* Chat Canvas (fluid remaining width with centered reading column) */}
           <div
             style={{
-              backgroundColor: isDark ? "#0E0F13" : "#FFFFFF",
+              backgroundColor: isDark ? "#0E0F13" : "#F8FAFC",
             }}
             className="flex-1 h-full flex flex-col min-w-0 overflow-hidden enterprise-bg-layer-2"
           >
@@ -1623,8 +1628,14 @@ export default function EnterpriseStudioPage() {
                 );
               }}
               onFocusWorkbench={() => setSurfaceMode("workbench")}
+              onCompile={handleReSolve}
+              canCompile={canCompile}
               onRunParallel={() => handleExecuteSolver("parallel")}
+              onRunDwave={() => handleExecuteSolver("dwave")}
+              onRunOrtools={() => handleExecuteSolver("ortools")}
               canRunParallel={!isDemoUser && (canRunDwave || canRunOrtools)}
+              canRunDwave={!isDemoUser && canRunDwave}
+              canRunOrtools={!isDemoUser && canRunOrtools}
               onOpenProblemVault={() => setSurfaceMode("library")}
               onNewProject={handleNewProject}
             />
