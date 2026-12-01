@@ -2622,113 +2622,135 @@ ${textToSend}
                   {/* ── ZONE 2: DISTINCT SOLVER COMPARISON CARDS (Quantum = Subtle Violet · Classical = Subtle Cyan) ── */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     {/* Left: Quantum (D-Wave QUBO) — Subtle Violet Identity */}
-                    <div
-                      style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
-                      className={`rounded-xl border border-t-2 p-4 sm:p-5 space-y-3 ${
-                        isDark
-                          ? "border-white/[0.08] border-t-violet-400/70"
-                          : "border-[#E2E8F0] border-t-[#7C3AED] shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium font-sans text-[#1E293B] dark:text-zinc-300">
-                          <span className="w-2 h-2 rounded-full bg-[#7C3AED] shrink-0" />
-                          <span>Quantum Annealing · D-Wave QUBO</span>
-                        </span>
-                        <span
-                          className={`text-[11px] font-mono font-semibold ${
-                            qNotRun
-                              ? "text-[#94A3B8] dark:text-zinc-500"
-                              : isTrivialZero
-                              ? "text-[#D97706] dark:text-amber-400"
-                              : statusToneTextClass(qSideClass.tone, isDark)
-                          }`}
-                        >
-                          {qNotRun ? "Not run" : isTrivialZero ? "Unconstrained" : qSideClass.label}
-                        </span>
-                      </div>
+                    {(() => {
+                      const qSat = comp ? comp.quantum.constraints_satisfied : execution.feasible ? totalConstraints : 0;
+                      const qTot = comp ? comp.quantum.constraints_total : totalConstraints;
+                      const qHasViolation = !qNotRun && qTot > 0 && qSat < qTot;
+                      const cSat = comp ? comp.classical.constraints_satisfied : null;
+                      const cTot = comp ? comp.classical.constraints_total : totalConstraints;
+                      const cHasViolation = !cNotRun && cSat !== null && cTot > 0 && cSat < cTot;
 
-                      <div className="flex items-baseline space-x-2.5">
-                        <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
-                          {qObjDisplay}
-                        </span>
-                        <span className="text-[11px] text-[#64748B] dark:text-zinc-500 font-sans">objective</span>
-                      </div>
+                      return (
+                        <>
+                          {/* Left: Quantum (D-Wave QUBO) — Clean uniform border + Violet identity dot */}
+                          <div
+                            style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
+                            className={`rounded-xl border p-4 sm:p-5 space-y-3 ${
+                              isDark
+                                ? "border-white/[0.08]"
+                                : "border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-2 text-xs font-medium font-sans text-[#1E293B] dark:text-zinc-300">
+                                <span className="w-2 h-2 rounded-full bg-[#7C3AED] shrink-0" />
+                                <span>Quantum Annealing · D-Wave QUBO</span>
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-semibold border ${
+                                  qNotRun
+                                    ? statusToneBadgeClass("neutral", isDark)
+                                    : isTrivialZero
+                                    ? statusToneBadgeClass("warning", isDark)
+                                    : statusToneBadgeClass(qSideClass.tone, isDark)
+                                }`}
+                              >
+                                {qNotRun ? "NOT RUN" : isTrivialZero ? "UNCONSTRAINED" : qSideClass.label}
+                              </span>
+                            </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#64748B] dark:text-zinc-400 pt-1">
-                        <span>
-                          Constraints:{" "}
-                          <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
-                            {comp
-                              ? `${comp.quantum.constraints_satisfied}/${comp.quantum.constraints_total}`
-                              : `${execution.feasible ? totalConstraints : 0}/${totalConstraints}`}
-                          </strong>
-                        </span>
-                        <span>
-                          Time:{" "}
-                          <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
-                            {fmtMs(comp?.quantum?.solve_time_ms)}
-                          </strong>
-                        </span>
-                        {showEnergyNote && (
-                          <span className="text-[#64748B] dark:text-zinc-500" title="Raw QUBO Hamiltonian energy including penalty">
-                            Energy: {qEnergyDisplay}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                            <div className="flex items-baseline space-x-2.5">
+                              <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
+                                {qObjDisplay}
+                              </span>
+                              <span className="text-[11px] text-[#64748B] dark:text-zinc-500 font-sans">objective</span>
+                            </div>
 
-                    {/* Right: Classical (Google OR-Tools CP-SAT) — Subtle Cyan Identity */}
-                    <div
-                      style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
-                      className={`rounded-xl border border-t-2 p-4 sm:p-5 space-y-3 ${
-                        isDark
-                          ? "border-white/[0.08] border-t-cyan-400/70"
-                          : "border-[#E2E8F0] border-t-[#0891B2] shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium font-sans text-[#1E293B] dark:text-zinc-300">
-                          <span className="w-2 h-2 rounded-full bg-[#0891B2] shrink-0" />
-                          <span>Classical Exact · Google OR-Tools</span>
-                        </span>
-                        <span
-                          className={`text-[11px] font-mono font-semibold ${
-                            cNotRun
-                              ? "text-[#94A3B8] dark:text-zinc-500"
-                              : isTrivialZero
-                              ? "text-[#D97706] dark:text-amber-400"
-                              : statusToneTextClass(cSideClass.tone, isDark)
-                          }`}
-                        >
-                          {cNotRun ? "Not run" : isTrivialZero ? "Unconstrained" : cSideClass.label}
-                        </span>
-                      </div>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#64748B] dark:text-zinc-400 pt-1">
+                              <span>
+                                Constraints:{" "}
+                                <strong
+                                  className={
+                                    qHasViolation
+                                      ? "text-amber-700 dark:text-amber-400 font-semibold"
+                                      : "text-[#1E293B] dark:text-zinc-200 font-medium"
+                                  }
+                                >
+                                  {qSat}/{qTot}
+                                </strong>
+                              </span>
+                              <span>
+                                Time:{" "}
+                                <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
+                                  {fmtMs(comp?.quantum?.solve_time_ms)}
+                                </strong>
+                              </span>
+                              {showEnergyNote && (
+                                <span className="text-[#64748B] dark:text-zinc-500" title="Raw QUBO Hamiltonian energy including penalty">
+                                  Energy: {qEnergyDisplay}
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-                      <div className="flex items-baseline space-x-2.5">
-                        <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
-                          {cObjDisplay}
-                        </span>
-                        <span className="text-[11px] text-[#64748B] dark:text-zinc-500 font-sans">objective</span>
-                      </div>
+                          {/* Right: Classical (Google OR-Tools CP-SAT) — Clean uniform border + Cyan identity dot */}
+                          <div
+                            style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
+                            className={`rounded-xl border p-4 sm:p-5 space-y-3 ${
+                              isDark
+                                ? "border-white/[0.08]"
+                                : "border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-2 text-xs font-medium font-sans text-[#1E293B] dark:text-zinc-300">
+                                <span className="w-2 h-2 rounded-full bg-[#0891B2] shrink-0" />
+                                <span>Classical Exact · Google OR-Tools</span>
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-semibold border ${
+                                  cNotRun
+                                    ? statusToneBadgeClass("neutral", isDark)
+                                    : isTrivialZero
+                                    ? statusToneBadgeClass("warning", isDark)
+                                    : statusToneBadgeClass(cSideClass.tone, isDark)
+                                }`}
+                              >
+                                {cNotRun ? "NOT RUN" : isTrivialZero ? "UNCONSTRAINED" : cSideClass.label}
+                              </span>
+                            </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#64748B] dark:text-zinc-400 pt-1">
-                        <span>
-                          Constraints:{" "}
-                          <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
-                            {comp
-                              ? `${comp.classical.constraints_satisfied}/${comp.classical.constraints_total}`
-                              : `—/${totalConstraints}`}
-                          </strong>
-                        </span>
-                        <span>
-                          Time:{" "}
-                          <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
-                            {fmtMs(comp?.classical?.solve_time_ms)}
-                          </strong>
-                        </span>
-                      </div>
-                    </div>
+                            <div className="flex items-baseline space-x-2.5">
+                              <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
+                                {cObjDisplay}
+                              </span>
+                              <span className="text-[11px] text-[#64748B] dark:text-zinc-500 font-sans">objective</span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#64748B] dark:text-zinc-400 pt-1">
+                              <span>
+                                Constraints:{" "}
+                                <strong
+                                  className={
+                                    cHasViolation
+                                      ? "text-amber-700 dark:text-amber-400 font-semibold"
+                                      : "text-[#1E293B] dark:text-zinc-200 font-medium"
+                                  }
+                                >
+                                  {cSat !== null ? `${cSat}/${cTot}` : `—/${cTot}`}
+                                </strong>
+                              </span>
+                              <span>
+                                Time:{" "}
+                                <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
+                                  {fmtMs(comp?.classical?.solve_time_ms)}
+                                </strong>
+                              </span>
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   {/* ── Library reference (only for projects opened from the Problem Library) ── */}
