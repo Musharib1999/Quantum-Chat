@@ -33,7 +33,11 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 /** Persist only non-sensitive display/UI profile fields to localStorage (never apiKey or secrets). */
 function persistSessionProfile(u: User) {
     const { apiKey: _omitApiKey, ...safeProfile } = u;
-    localStorage.setItem('quantum_session', JSON.stringify({ ...safeProfile, timestamp: Date.now() }));
+    const serialized = JSON.stringify(safeProfile);
+    // Avoid redundant writes that trigger unnecessary cross-tab StorageEvents
+    if (localStorage.getItem('quantum_session') !== serialized) {
+        localStorage.setItem('quantum_session', serialized);
+    }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -134,8 +138,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 console.error("Invalid session", e);
                 localStorage.removeItem('quantum_session');
             }
+            setIsInitializing(false);
+        } else {
+            // No localStorage cache yet — still check the HttpOnly user_session cookie via /api/auth/me
+            // before finishing initialization so /ide never bounces to /login while authenticated.
+            fetch('/api/auth/me')
+                .then(res => (res.ok ? res.json() : null))
+                .then(data => {
+                    if (!data || data.error || !data.email) return;
+                    if (isDemoRole(data.role) && data.demoExpiresAt && new Date() > new Date(data.demoExpiresAt)) {
+                        return;
+                    }
+                    const hydrated: User = {
+                        email: data.email,
+                        name: data.firstName || data.email.split('@')[0],
+                        firstName: data.firstName || '',
+                        lastName: data.lastName || '',
+                        phone: data.phone || '',
+                        plan: data.plan || 'Guest',
+                        role: normalizeRole(data.role),
+                        demoExpiresAt: data.demoExpiresAt || undefined,
+                        tokenLimit: data.tokenLimit,
+                        tokensUsed: data.tokensUsed,
+                        simMinutesLimit: data.simMinutesLimit ?? 5,
+                        simMinutesUsed: data.simMinutesUsed ?? 0,
+                        apiKey: data.apiKey || '',
+                    };
+                    persistSessionProfile(hydrated);
+                    setUser(hydrated);
+                    setIsAuthenticated(true);
+                })
+                .catch(() => {})
+                .finally(() => setIsInitializing(false));
         }
-        setIsInitializing(false);
     }, []);
 
     const login = (userData: Partial<User> & { email: string }) => {

@@ -1238,11 +1238,24 @@ export default function QuantumGuruStudioPage() {
       }
     });
 
-    // Cross-tab storage event (fires on session change in other tabs)
+    // Cross-tab storage event (ONLY reload if the user logged out or switched to a DIFFERENT account —
+    // never reload on routine /api/auth/me profile refreshes for the same user!)
     const handleStorageEvent = (e: StorageEvent) => {
-      if (e.key === "quantum_session") {
-        window.location.reload();
+      if (e.key !== "quantum_session") return;
+      if (!e.newValue) {
+        // Logged out in another tab
+        if (userKey && userKey !== "guest") {
+          window.location.reload();
+        }
+        return;
       }
+      try {
+        const nextParsed = JSON.parse(e.newValue);
+        const nextKey = getActiveUserKey(nextParsed?.email);
+        if (nextKey !== userKey) {
+          window.location.reload();
+        }
+      } catch {}
     };
     window.addEventListener("storage", handleStorageEvent);
 
