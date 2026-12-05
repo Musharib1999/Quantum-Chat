@@ -33,9 +33,9 @@ from typing import Any
 __version__ = "1.0.0"
 
 # ── Configuration ──────────────────────────────────────────────────────────────
-MIN_ELEMENTS: int = 6
+MIN_ELEMENTS: int = 16
 RANGE_SIZE: int = 2
-INLINE_CSV_MIN: int = 8
+INLINE_CSV_MIN: int = 16
 SPACE_TABLE_MIN_ROWS: int = 2
 SPACE_TABLE_MIN_COLS: int = 3
 

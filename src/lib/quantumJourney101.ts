@@ -1126,6 +1126,18 @@ export function getChallengeHint(moduleId: number, hintLevel: number = 1): strin
   return list[idx];
 }
 
+export function buildJourneyTutorContext(
+  moduleId: number,
+  stage: string
+): string {
+  const m = getJourneyModule(moduleId);
+  return `Active Module: ${m.badge}: ${m.title} (${m.concept})
+Learning Stage: ${stage}
+Active Quiz Question: "${m.quizQuestion}"
+Helpful Analogy: "${m.friendlyAnalogy}"
+Hands-on Challenge: "${m.challengeInstruction}"`;
+}
+
 export function buildJourneyTutorPrompt(
   moduleId: number,
   stage: string,

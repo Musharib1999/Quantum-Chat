@@ -24,12 +24,15 @@ export default function LandingPage() {
   const [restrictedModalInfo, setRestrictedModalInfo] = useState<{ title: string; description: string } | null>(null);
   const [launchingTarget, setLaunchingTarget] = useState<string | null>(null);
 
-  // Prefetch studio/login routes in the background so Launch Studio feels instantaneous
+  // Prefetch /login always; only prefetch guarded workspaces when authenticated
+  // so middleware 307 redirects are never cached in Next.js's Client Router Cache.
   useEffect(() => {
-    router.prefetch('/ide');
-    router.prefetch('/enterprise');
     router.prefetch('/login');
-  }, [router]);
+    if (isAuthenticated) {
+      router.prefetch('/ide');
+      router.prefetch('/enterprise');
+    }
+  }, [router, isAuthenticated]);
 
   // Safety reset in case navigation is cancelled
   useEffect(() => {

@@ -20,6 +20,81 @@ def _strip_think_tags(text: str) -> str:
     return re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL).strip()
 
 
+def _repair_json_brackets(raw: str) -> str:
+    """
+    Deterministically repair common LLM minified-JSON syntax glitches:
+    - trailing commas before '}' or ']'
+    - misplaced/missing closing '}' or ']' (e.g. '...31,42]]}}' -> '...31,42]}}]}')
+    - stray trailing closing brackets
+    """
+    s = raw.strip()
+    start = s.find("{")
+    if start == -1:
+        return s
+    s = s[start:]
+
+    # Auto-quote bare NUMBLK_xxx placeholders emitted without quotes (e.g. [9, NUMBLK_000, 41])
+    s = re.sub(r'(?<!")\b(NUMBLK_\d{3})\b(?!")', r'"\1"', s)
+
+    # Remove trailing commas before closing brackets/braces
+    s = re.sub(r",\s*([}\]])", r"\1", s)
+
+    out: list[str] = []
+    stack: list[str] = []
+    in_str = False
+    escape = False
+
+    for ch in s:
+        if in_str:
+            out.append(ch)
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_str = False
+            continue
+
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+        elif ch == "{":
+            stack.append("}")
+            out.append(ch)
+        elif ch == "[":
+            stack.append("]")
+            out.append(ch)
+        elif ch in ("}", "]"):
+            if not stack:
+                # Drop stray extra closing bracket after root object closed
+                continue
+            if stack[-1] == ch:
+                stack.pop()
+                out.append(ch)
+            else:
+                # If `ch` matches a deeper opener (e.g. missing '}' before ']'), close intermediate frames first
+                if ch in stack[-4:]:
+                    while stack and stack[-1] != ch:
+                        out.append(stack.pop())
+                    if stack and stack[-1] == ch:
+                        stack.pop()
+                        out.append(ch)
+                else:
+                    # Wrong closer type — emit what the stack expects instead
+                    out.append(stack.pop())
+        else:
+            out.append(ch)
+            if not stack and ch in ("\n", "\r") and out:
+                break
+
+    while stack:
+        out.append(stack.pop())
+
+    repaired = "".join(out)
+    repaired = re.sub(r",\s*([}\]])", r"\1", repaired)
+    return repaired
+
+
 def _extract_json(text: str) -> dict:
     """Try to extract JSON from text, even if wrapped in markdown, prose, or <think> tags."""
     # Strip Qwen3 <think> blocks first
@@ -27,7 +102,9 @@ def _extract_json(text: str) -> dict:
 
     # Direct parse
     try:
-        return json.loads(text)
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            return parsed
     except json.JSONDecodeError:
         pass
 
@@ -40,10 +117,30 @@ def _extract_json(text: str) -> dict:
     for pattern in patterns:
         match = re.search(pattern, text, re.DOTALL)
         if match:
+            candidate = match.group(1)
             try:
-                return json.loads(match.group(1))
+                parsed = json.loads(candidate)
+                if isinstance(parsed, dict):
+                    return parsed
             except json.JSONDecodeError:
-                continue
+                try:
+                    repaired = _repair_json_brackets(candidate)
+                    parsed = json.loads(repaired)
+                    if isinstance(parsed, dict):
+                        print("[VALIDATOR] Repaired minor JSON bracket mismatch successfully.")
+                        return parsed
+                except json.JSONDecodeError:
+                    continue
+
+    # Last-resort repair on full text
+    try:
+        repaired = _repair_json_brackets(text)
+        parsed = json.loads(repaired)
+        if isinstance(parsed, dict):
+            print("[VALIDATOR] Repaired minor JSON bracket mismatch successfully.")
+            return parsed
+    except json.JSONDecodeError:
+        pass
 
     raise ValueError(f"No valid JSON found in output: {text[:200]}")
 

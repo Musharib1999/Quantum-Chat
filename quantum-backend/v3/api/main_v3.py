@@ -497,10 +497,11 @@ async def assistant_chat(request: AssistantChatRequest, background_tasks: Backgr
 async def general_chat(request: ChatRequest, background_tasks: BackgroundTasks):
     background_tasks.add_task(write_system_log, "api_request", request.email, f"POST /v2/chat - General chat: {request.message[:40]}...", {})
     """
-    Directly query the primary reasoning model (Qwen or Llama via Groq).
+    Proxy general chat to the AI Engine (client-supplied system_prompt is stripped server-side).
     """
     try:
         payload = request.model_dump() if hasattr(request, "model_dump") else request.dict()
+        payload.pop("system_prompt", None)
         async with get_engine_client(timeout=60.0) as client:
             res = await client.post(_engine_url("/engine/v2/chat"), json=payload)
             if res.status_code != 200:
@@ -924,8 +925,6 @@ async def clear_project_memory_endpoint(project_id: str):
 # =====================================================================
 # QUANTUM GURU IDE: CONTEXT-AWARE AGENTIC COPILOT CHAT ENDPOINT
 # =====================================================================
-from engine.ide_agent_service import process_ide_chat_request
-
 class IDEAgentChatRequest(BaseModel):
     project_id: str = "my-quantum-project"
     user_message: str
@@ -934,23 +933,58 @@ class IDEAgentChatRequest(BaseModel):
     target_backend: str = "aer_simulator"
     optimization_level: int = 2
     model_engine: str = "groq"
-    history: list[dict[str, str]] = Field(default_factory=list)
-    terminal_output: str = ""
-    execution_context: Dict[str, Any] = Field(default_factory=dict)
+    conversation_id: Optional[str] = None
+    history: list[dict[str, str]] = Field(default_factory=list)  # Deprecated & ignored server-side; history is loaded from ConversationStore.
     terminal_output: str = ""
     execution_context: Dict[str, Any] = Field(default_factory=dict)
 
 from engine.agent import global_quantum_agent
+from engine.conversation_store import ConversationStore, normalize_conversation_id
+from engine.guardrails import detect_jailbreak
 from fastapi.responses import StreamingResponse
 import json
 
+conversation_store = ConversationStore(db=db)
+
+
+def _resolve_authenticated_user(request: Request) -> str:
+    """Return the HMAC-verified user identity (sub/email) from gateway auth middleware."""
+    identity = getattr(request.state, "identity", None)
+    if identity is not None:
+        sub = getattr(identity, "sub", None) or (identity.get("sub") if isinstance(identity, dict) else None)
+        if isinstance(sub, str) and sub.strip():
+            return sub.strip().lower()
+    return "local_dev_user"
+
+
+def _should_persist_exchange(user_message: str, assistant_text: str) -> bool:
+    """Never persist jailbreak-blocked turns, empty responses, or error fallbacks."""
+    if not user_message or not assistant_text:
+        return False
+    if detect_jailbreak(user_message) is not None:
+        return False
+    if "AI is under maintenance" in assistant_text or "Input Length Exceeded" in assistant_text:
+        return False
+    return True
+
+
 @app.post("/v3/enterprise/ide/agent/chat")
-async def ide_agent_chat_endpoint(req: IDEAgentChatRequest):
+async def ide_agent_chat_endpoint(req: IDEAgentChatRequest, request: Request):
     """
-    Quantum Guru V4 Stateless Agent Endpoint (OpenHands V1 Pattern):
-    Executes actions, catches observations, mutates code AST, syncs project memory, and returns verified payload.
+    Quantum Guru V4 Agent Endpoint with Server-Side Conversation Store:
+    Ignores client-supplied `history` to prevent forged assistant-turn priming, loads the
+    last 6 verified turns from MongoDB (or LRU fallback) keyed by (user_id, project_id, conversation_id),
+    and persists verified exchanges after completion.
     """
     try:
+        user_id = _resolve_authenticated_user(request)
+        conv_id = normalize_conversation_id(req.conversation_id)
+        server_history = await conversation_store.load_recent_turns(
+            user_id=user_id,
+            project_id=req.project_id,
+            conversation_id=conv_id,
+        )
+
         res = await global_quantum_agent.run_turn(
             project_id=req.project_id,
             user_message=req.user_message,
@@ -960,20 +994,46 @@ async def ide_agent_chat_endpoint(req: IDEAgentChatRequest):
             optimization_level=req.optimization_level,
             model_engine=req.model_engine,
             terminal_output=req.terminal_output,
-            execution_context=req.execution_context
+            execution_context=req.execution_context,
+            history=server_history,
         )
+
+        reply_text = res.get("response_text", "") if isinstance(res, dict) else ""
+        if _should_persist_exchange(req.user_message, reply_text):
+            ws_mode = str((req.execution_context or {}).get("workspace_mode") or "ide_qiskit")
+            await conversation_store.append_exchange(
+                user_id=user_id,
+                project_id=req.project_id,
+                conversation_id=conv_id,
+                user_text=req.user_message,
+                assistant_text=reply_text,
+                workspace_mode=ws_mode,
+            )
+
+        if isinstance(res, dict):
+            res["conversation_id"] = conv_id
         return res
     except Exception as e:
         print(f"Error in QuantumAgent: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/v3/enterprise/ide/agent/stream")
-async def ide_agent_stream_endpoint(req: IDEAgentChatRequest):
+async def ide_agent_stream_endpoint(req: IDEAgentChatRequest, request: Request):
     """
     Real-Time SSE EventStream for Quantum Guru IDE:
-    Streams Actions, Tool Observations, AST Mutations, and Quantum Telemetry live over SSE.
+    Streams Actions, Tool Observations, AST Mutations, and Quantum Telemetry live over SSE,
+    using server-verified conversation history from ConversationStore.
     """
+    user_id = _resolve_authenticated_user(request)
+    conv_id = normalize_conversation_id(req.conversation_id)
+    server_history = await conversation_store.load_recent_turns(
+        user_id=user_id,
+        project_id=req.project_id,
+        conversation_id=conv_id,
+    )
+
     async def event_generator():
+        final_reply = ""
         try:
             async for event in global_quantum_agent.run_stream(
                 project_id=req.project_id,
@@ -984,10 +1044,23 @@ async def ide_agent_stream_endpoint(req: IDEAgentChatRequest):
                 optimization_level=req.optimization_level,
                 model_engine=req.model_engine,
                 terminal_output=req.terminal_output,
-                execution_context=req.execution_context
+                execution_context=req.execution_context,
+                history=server_history,
             ):
+                if hasattr(event, "response_text") and event.response_text:
+                    final_reply = event.response_text
                 data = json.dumps(event.model_dump())
                 yield f"data: {data}\n\n"
+            if _should_persist_exchange(req.user_message, final_reply):
+                ws_mode = str((req.execution_context or {}).get("workspace_mode") or "ide_qiskit")
+                await conversation_store.append_exchange(
+                    user_id=user_id,
+                    project_id=req.project_id,
+                    conversation_id=conv_id,
+                    user_text=req.user_message,
+                    assistant_text=final_reply,
+                    workspace_mode=ws_mode,
+                )
         except Exception as e:
             err_data = json.dumps({"event_type": "error", "error": str(e)})
             yield f"data: {err_data}\n\n"

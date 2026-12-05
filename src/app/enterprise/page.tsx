@@ -1735,6 +1735,7 @@ export default function EnterpriseStudioPage() {
               onOpenDeploy={() => setIsDeployModalOpen(true)}
               projectId={activeProjectId}
               problemTitle={currentProject.title}
+              problemText={currentProject.lastProblemText}
               qMatrix={ws.qMatrix}
               solverRouting={ws.solverRouting}
               execution={ws.execution}

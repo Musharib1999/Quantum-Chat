@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { LatexMath } from "../optimization/LatexMath";
 import IdeMarkdownRenderer from "../IdeMarkdownRenderer";
+import { VisualPlanView } from "./VisualPlanView";
 import {
   MathematicalModel,
   OptimizationVariable,
@@ -62,7 +63,7 @@ import {
 // Dynamically import Monaco Editor to avoid SSR hydration mismatch
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
-export type WorkbenchTab = "model" | "q_matrix" | "solver" | "feasibility" | "deploy" | "code" | "results";
+export type WorkbenchTab = "model" | "q_matrix" | "solver" | "feasibility" | "deploy" | "code" | "results" | "visual_plan";
 
 export interface GuruAiMessage {
   id: string;
@@ -98,6 +99,7 @@ export interface EnterpriseWorkbenchProps {
   onOpenDeploy?: () => void;
   projectId?: string;
   problemTitle?: string;
+  problemText?: string;
 
   // Real data integration
   qMatrix?: QMatrixData | null;
@@ -271,6 +273,7 @@ export function EnterpriseWorkbench({
   onOpenDeploy,
   projectId = "default",
   problemTitle = "Optimization Problem",
+  problemText = "",
   qMatrix = null,
   solverRouting = null,
   execution = null,
@@ -342,8 +345,22 @@ export function EnterpriseWorkbench({
   ], [penaltyLambda]);
 
   // Restore or initialize conversation on project change
+  const guruConvIdRef = useRef<string>("");
+  const mintConversationId = () =>
+    `conv_${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "").slice(0, 16) : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`}`;
+
   useEffect(() => {
     try {
+      const convKey = `qg_guru_ai_conv_${projectId}`;
+      const existingConv = localStorage.getItem(convKey);
+      if (existingConv && /^[A-Za-z0-9_-]{8,64}$/.test(existingConv)) {
+        guruConvIdRef.current = existingConv;
+      } else {
+        const freshConv = mintConversationId();
+        guruConvIdRef.current = freshConv;
+        localStorage.setItem(convKey, freshConv);
+      }
+
       const storageKey = `qg_guru_ai_messages_${projectId}`;
       const saved = localStorage.getItem(storageKey);
       if (saved) {
@@ -373,8 +390,11 @@ export function EnterpriseWorkbench({
 
   const handleClearGuruAi = () => {
     setGuruAiMessages([]);
+    const freshConv = mintConversationId();
+    guruConvIdRef.current = freshConv;
     try {
       localStorage.removeItem(`qg_guru_ai_messages_${projectId}`);
+      localStorage.setItem(`qg_guru_ai_conv_${projectId}`, freshConv);
     } catch {}
   };
 
@@ -413,9 +433,8 @@ export function EnterpriseWorkbench({
     guruAbortRef.current = controller;
 
     try {
-      // Build deep contextual summary of the current problem
+      // Build structured contextual summary of the current optimization problem (passed in execution_context, NOT inside user_message)
       const contextSummary = `
-[CURRENT WORKSPACE STATE]
 Problem Title: "${problemTitle}" (Project ID: ${projectId})
 Objective Sense: ${mathModel?.objectiveSense || "Minimize"}
 Objective Expression: ${mathModel?.objectiveExpr || "0.0"}
@@ -450,10 +469,11 @@ ${
 ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS: ${f.computedLhs}, RHS: ${f.rhs}, slack: ${f.slack}`).join("\n")}`
     : ""
 }
-
-[USER QUESTION]
-${textToSend}
 `.trim();
+
+      if (!guruConvIdRef.current) {
+        guruConvIdRef.current = mintConversationId();
+      }
 
       const res = await fetch("/api/ide/agent/chat", {
         method: "POST",
@@ -461,7 +481,8 @@ ${textToSend}
         signal: controller.signal,
         body: JSON.stringify({
           project_id: projectId,
-          user_message: contextSummary,
+          conversation_id: guruConvIdRef.current,
+          user_message: textToSend,
           active_file: "solution.py",
           file_content: generatedCode,
           target_backend: "dwave_simulator",
@@ -469,6 +490,8 @@ ${textToSend}
           model_engine: "groq",
           terminal_output: terminalLogs.slice(-10).join("\n"),
           execution_context: {
+            workspace_mode: "enterprise_workbench",
+            workspace_summary: contextSummary,
             problem_title: problemTitle,
             project_id: projectId,
             math_model: mathModel,
@@ -922,7 +945,7 @@ ${textToSend}
                 : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
             }`}
           >
-            <span>Solver strategy</span>
+            <span>Solver</span>
           </button>
 
           <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
@@ -939,7 +962,7 @@ ${textToSend}
                 : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
             }`}
           >
-            <span>Feasibility &amp; presolve</span>
+            <span>Feasibility</span>
           </button>
 
           <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
@@ -974,7 +997,7 @@ ${textToSend}
             }`}
           >
             <FileCode className={`w-3.5 h-3.5 ${isDark ? "text-sky-400" : activeTab === "code" ? "text-[#4F46E5]" : "text-[#64748B]"}`} />
-            <span>Code Editor</span>
+            <span>Code</span>
           </button>
 
           <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
@@ -993,6 +1016,24 @@ ${textToSend}
           >
             <span>Result</span>
           </button>
+
+          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
+
+          <button
+            onClick={() => handleSelectTab("visual_plan")}
+            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1.5 shrink-0 cursor-pointer border-b-2 -mb-px ${
+              activeTab === "visual_plan"
+                ? isDark
+                  ? "border-sky-400 text-sky-300 font-semibold"
+                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
+                : isDark
+                ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
+            }`}
+          >
+            <Layers className={`w-3.5 h-3.5 ${isDark ? "text-sky-400" : activeTab === "visual_plan" ? "text-[#4F46E5]" : "text-[#64748B]"}`} />
+            <span>Visual Plan</span>
+          </button>
         </div>
       </div>
 
@@ -1007,6 +1048,23 @@ ${textToSend}
             : "overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-5 custom-scrollbar"
         }`}
       >
+        {/* ════════════════════════════════════════════════════════════════════════════════ */}
+        {/* TAB 8: VISUAL PLAN (DOMAIN-SPECIFIC SOLUTION VISUALIZER)                        */}
+        {/* ════════════════════════════════════════════════════════════════════════════════ */}
+        {activeTab === "visual_plan" && (
+          <VisualPlanView
+            isDark={isDark}
+            problemTitle={problemTitle}
+            problemText={problemText}
+            mathModel={mathModel}
+            variables={variables}
+            feasibilityResults={feasibilityResults}
+            execution={execution}
+            onReSolve={onReSolve}
+            isSolving={isSolving}
+          />
+        )}
+
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
         {/* TAB 1: MODEL                                                                     */}
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
@@ -2873,50 +2931,6 @@ ${textToSend}
         }}
         className="h-full flex flex-col min-w-0 min-h-0 overflow-hidden"
       >
-        {/* Guru AI Header — Quantum Violet Assistant Identity */}
-        <div
-          style={{
-            backgroundColor: isDark ? "#090A0D" : "#F8FAFC",
-          }}
-          className={`w-full min-w-0 h-11 px-3 sm:px-4 border-b flex items-center justify-between text-xs font-mono shrink-0 ${
-            isDark ? "border-white/[0.08]" : "border-[#E2E8F0]"
-          }`}
-        >
-          <div className="flex items-center space-x-2">
-            <Sparkles className={`w-4 h-4 ${isDark ? "text-zinc-200" : "text-[#7C3AED]"}`} />
-            <span className={`font-semibold ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>Guru AI</span>
-            <span
-              className={`text-[10px] px-1.5 py-0.5 rounded border ${
-                isDark
-                  ? "bg-white/[0.04] text-zinc-300 border-white/[0.12]"
-                  : "bg-[#F3E8FF] text-[#6B21A8] border-[#E9D5FF] font-medium"
-              }`}
-            >
-              Formulation Assistant
-            </span>
-          </div>
-
-          <div className="flex items-center space-x-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleSelectTab("code")}
-              className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono transition-all cursor-pointer border ${
-                activeTab === "code"
-                  ? isDark
-                    ? "bg-white/[0.08] text-zinc-100 border-white/[0.2]"
-                    : "bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] font-medium"
-                  : isDark
-                  ? "bg-white/[0.03] hover:bg-white/[0.07] text-zinc-300 hover:text-white border-white/[0.1]"
-                  : "bg-white hover:bg-[#F1F5F9] text-[#475569] hover:text-[#1E293B] border-[#E2E8F0]"
-              }`}
-              title="Open solution.py in Code Editor tab"
-            >
-              <FileCode className={`w-3.5 h-3.5 ${isDark ? "text-zinc-300" : activeTab === "code" ? "text-[#4F46E5]" : "text-[#64748B]"}`} />
-              <span>solution.py</span>
-            </button>
-          </div>
-        </div>
-
         {/* Chat Body */}
         <div className="flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 min-h-0">
           {guruAiMessages.length === 0 ? (
@@ -2975,19 +2989,35 @@ ${textToSend}
                             ? "#111216"
                             : "#EEF2FF"
                           : isDark
-                          ? "#0C0D11"
+                          ? "rgba(14, 16, 22, 0.94)"
                           : "#FFFFFF",
+                      boxShadow:
+                        msg.sender === "assistant"
+                          ? isDark
+                            ? "inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 18px -6px rgba(0, 0, 0, 0.55)"
+                            : "inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 10px -4px rgba(15, 23, 42, 0.08)"
+                          : undefined,
                     }}
-                    className={`max-w-[95%] sm:max-w-[90%] rounded-xl p-3 border leading-relaxed text-xs font-mono ${
+                    className={`relative overflow-hidden rounded-xl border leading-relaxed text-xs font-mono transition-colors duration-200 ${
                       msg.sender === "user"
                         ? isDark
-                          ? "border-white/[0.14] text-zinc-100"
-                          : "border-[#C7D2FE] text-[#27345A]"
+                          ? "p-3 max-w-[88%] border-white/[0.14] text-zinc-100"
+                          : "p-3 max-w-[88%] border-[#C7D2FE] text-[#27345A]"
                         : isDark
-                        ? "border-white/[0.08] text-zinc-200"
-                        : "border-[#E2E8F0] text-[#1E293B] shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                        ? "pl-4 pr-3 py-3 w-full border-white/[0.13] hover:border-white/[0.2] text-zinc-200"
+                        : "pl-4 pr-3 py-3 w-full border-slate-200/90 hover:border-slate-300 text-[#1E293B]"
                     }`}
                   >
+                    {msg.sender === "assistant" && (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute left-0 top-0 bottom-0 w-[2.5px] bg-gradient-to-b opacity-85 ${
+                          isDark
+                            ? "from-sky-400 via-indigo-400 to-violet-500"
+                            : "from-sky-500 via-indigo-500 to-violet-500"
+                        }`}
+                      />
+                    )}
                     {msg.sender === "assistant" ? (
                       <div className="space-y-2">
                         <IdeMarkdownRenderer content={msg.text} isDark={isDark} />
@@ -3022,20 +3052,31 @@ ${textToSend}
                 </div>
               ))}
 
-              {/* Thinking animation — Subtle Violet Indicator in Light Mode */}
+              {/* Thinking animation — Left Accent Rail */}
               {isGuruAiThinking && (
-                <div className="flex flex-col items-start">
+                <div className="flex flex-col items-start w-full">
                   <div
                     style={{
-                      backgroundColor: isDark ? "#0C0D11" : "#FFFFFF",
+                      backgroundColor: isDark ? "rgba(14, 16, 22, 0.94)" : "#FFFFFF",
+                      boxShadow: isDark
+                        ? "inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 18px -6px rgba(0, 0, 0, 0.55)"
+                        : "inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 10px -4px rgba(15, 23, 42, 0.08)",
                     }}
-                    className={`p-3 rounded-xl border text-xs font-mono flex items-center space-x-2 ${
+                    className={`relative overflow-hidden pl-4 pr-3 py-3 w-full rounded-xl border text-xs font-mono flex items-center space-x-2 ${
                       isDark
-                        ? "border-white/[0.08] text-zinc-400"
-                        : "border-[#E9D5FF] border-l-[3px] border-l-[#7C3AED] text-[#6B21A8]"
+                        ? "border-white/[0.13] text-zinc-300"
+                        : "border-slate-200/90 text-slate-700"
                     }`}
                   >
-                    <RotateCw className={`w-3.5 h-3.5 animate-spin shrink-0 ${isDark ? "text-zinc-300" : "text-[#7C3AED]"}`} />
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute left-0 top-0 bottom-0 w-[2.5px] bg-gradient-to-b animate-pulse shadow-[0_0_12px_rgba(56,189,248,0.55)] ${
+                        isDark
+                          ? "from-sky-400 via-indigo-400 to-violet-500"
+                          : "from-sky-500 via-indigo-500 to-violet-500"
+                      }`}
+                    />
+                    <RotateCw className={`w-3.5 h-3.5 animate-spin shrink-0 ${isDark ? "text-sky-400" : "text-indigo-600"}`} />
                     <span>Analyzing problem formulation, penalty λ, and solution.py...</span>
                   </div>
                 </div>
@@ -3092,20 +3133,37 @@ ${textToSend}
               />
 
               {/* Clean Action Footer row */}
-              <div className="flex items-center justify-between pt-1.5 mt-1">
-                {guruAiMessages.length > 0 ? (
+              <div className="flex items-center justify-between pt-1.5 mt-1 gap-2">
+                <div className="flex items-center space-x-2 min-w-0">
+                  {guruAiMessages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearGuruAi}
+                      className="flex items-center space-x-1 text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer py-1 px-1.5 rounded hover:bg-white/[0.04]"
+                      title="Clear conversation"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Clear chat</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleClearGuruAi}
-                    className="flex items-center space-x-1 text-[11px] text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer py-1 px-1.5 rounded hover:bg-white/[0.04]"
-                    title="Clear conversation"
+                    onClick={() => handleSelectTab("code")}
+                    className={`flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-mono transition-all cursor-pointer border ${
+                      activeTab === "code"
+                        ? isDark
+                          ? "bg-white/[0.08] text-zinc-100 border-white/[0.2]"
+                          : "bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE] font-medium"
+                        : isDark
+                        ? "bg-white/[0.03] hover:bg-white/[0.07] text-zinc-400 hover:text-zinc-200 border-white/[0.1]"
+                        : "bg-slate-50 hover:bg-[#F1F5F9] text-[#475569] hover:text-[#1E293B] border-[#E2E8F0]"
+                    }`}
+                    title="Open solution.py in Code Editor tab"
                   >
-                    <Trash2 className="w-3 h-3" />
-                    <span>Clear chat</span>
+                    <FileCode className={`w-3 h-3 ${isDark ? "text-zinc-400" : activeTab === "code" ? "text-[#4F46E5]" : "text-[#64748B]"}`} />
+                    <span>solution.py</span>
                   </button>
-                ) : (
-                  <div />
-                )}
+                </div>
 
                 {isGuruAiThinking ? (
                   <button

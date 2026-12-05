@@ -46,7 +46,7 @@ import {
   isWantingToSkipOrProceed,
   isCuriousKnowledgeRequest,
   getSupportiveTutorResponse,
-  buildJourneyTutorPrompt,
+  buildJourneyTutorContext,
   getChallengeHint,
 } from "@/lib/quantumJourney101";
 import {
@@ -1062,6 +1062,34 @@ export default function QuantumGuruStudioPage() {
   const isUserHydratingRef = useRef<boolean>(false);
   const vaultDryRunAbortRef = useRef<AbortController | null>(null);
   const copilotAbortRef = useRef<AbortController | null>(null);
+  const ideConvIdsRef = useRef<Record<string, string>>({});
+  const getIdeConversationId = useCallback((projId: string, rotate = false): string => {
+    const storageKey = `qg_ide_conv_${projId}`;
+    if (!rotate && ideConvIdsRef.current[projId]) {
+      return ideConvIdsRef.current[projId];
+    }
+    if (!rotate && typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved && /^[A-Za-z0-9_-]{8,64}$/.test(saved)) {
+          ideConvIdsRef.current[projId] = saved;
+          return saved;
+        }
+      } catch {}
+    }
+    const fresh = `conv_${
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+        : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+    }`;
+    ideConvIdsRef.current[projId] = fresh;
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(storageKey, fresh);
+      } catch {}
+    }
+    return fresh;
+  }, []);
 
   // A1: Purge legacy unscoped keys on initial mount to guarantee no stale browser residue
   useEffect(() => {
@@ -3857,6 +3885,9 @@ export default function QuantumGuruStudioPage() {
     } else {
       setQiskitCopilotMessages(fresh);
     }
+    if (activeProject?.id) {
+      getIdeConversationId(activeProject.id, true);
+    }
     if (typeof window !== "undefined" && activeProject?.id) {
       try {
         setScopedIdeItem(`chat_${activeProject.id}`, userKey, JSON.stringify(fresh));
@@ -4284,9 +4315,9 @@ ${currentM.challengeInstruction}`,
         }
       }
 
-      const userMessageToSend = isJourney
-        ? buildJourneyTutorPrompt(journeyMilestoneId, journeyStage, qiskitCode, text)
-        : text;
+      const tutorContext = isJourney
+        ? buildJourneyTutorContext(journeyMilestoneId, journeyStage)
+        : undefined;
 
       if (copilotAbortRef.current) {
         copilotAbortRef.current.abort();
@@ -4296,13 +4327,15 @@ ${currentM.challengeInstruction}`,
 
       try {
         const effectiveTerminal = overrideTerminalOutput ?? terminalOutput;
+        const convId = getIdeConversationId(activeProject.id);
         const resp = await fetch("/api/ide/agent/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: qiskitController.signal,
           body: JSON.stringify({
             project_id: activeProject.id,
-            user_message: userMessageToSend,
+            conversation_id: convId,
+            user_message: text,
             active_file: activeFile,
             file_content: qiskitCode,
             target_backend: "aer_simulator",
@@ -4310,6 +4343,8 @@ ${currentM.challengeInstruction}`,
             model_engine: "groq",
             terminal_output: effectiveTerminal,
             execution_context: {
+              workspace_mode: isJourney ? "journey_101" : "ide_qiskit",
+              tutor_context: tutorContext,
               framework: "qiskit",
               qubits: qiskitQubits,
               depth: qiskitDepth,
@@ -4383,12 +4418,14 @@ ${currentM.challengeInstruction}`,
 
     try {
       const effectiveTerminal = overrideTerminalOutput ?? terminalOutput;
+      const convId = getIdeConversationId(activeProject.id);
       const resp = await fetch("/api/ide/agent/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: dwaveController.signal,
         body: JSON.stringify({
           project_id: activeProject.id,
+          conversation_id: convId,
           user_message: text,
           active_file: activeFile,
           file_content: dwaveCode,
@@ -4396,6 +4433,7 @@ ${currentM.challengeInstruction}`,
           model_engine: "groq",
           terminal_output: effectiveTerminal,
           execution_context: {
+            workspace_mode: "ide_dwave",
             framework: "dwave",
             ground_energy: solverResult?.energy,
             optimal_sample: solverResult?.sample,

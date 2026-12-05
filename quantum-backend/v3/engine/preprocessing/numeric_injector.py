@@ -49,7 +49,25 @@ def _recursive_inject(data: Any, registry: dict, matched_keys: set) -> Any:
         return {k: _recursive_inject(v, registry, matched_keys) for k, v in data.items()}
 
     elif isinstance(data, list):
-        return [_recursive_inject(item, registry, matched_keys) for item in data]
+        out = []
+        i = 0
+        n = len(data)
+        while i < n:
+            item = data[i]
+            if isinstance(item, str) and item in registry and isinstance(registry[item].data, list):
+                matched_keys.add(item)
+                arr = registry[item].data
+                # If LLM echoed `[first, "NUMBLK_000", last]` from hint `[first, ...NUMBLK_000 (N)..., last]`, deduplicate
+                if arr and out and out[-1] == arr[0] and (i + 1 < n and data[i + 1] == arr[-1]):
+                    out.pop()
+                    out.extend(arr)
+                    i += 2
+                    continue
+                out.extend(arr)
+            else:
+                out.append(_recursive_inject(item, registry, matched_keys))
+            i += 1
+        return out
 
     return data
 

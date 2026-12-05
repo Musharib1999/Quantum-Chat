@@ -139,18 +139,28 @@ async def engine_stream(request: PipelineRequest):
 @app.post("/engine/assistant/chat")
 async def engine_assistant_chat(request: AssistantChatRequest):
     """
-    Query the primary reasoning engine (Groq) with the Quantum Guru system prompt.
+    Query the primary reasoning engine with the full Quantum Guru constitution & guardrails.
     """
     try:
-        system_prompt = (
-            "You are Quantum Guru, an expert quantum computing assistant and scientist. "
-            "Provide clear, mathematically rigorous, and accurate explanations for quantum computing, "
-            "Qiskit circuits, D-Wave annealing, and optimization problems."
-        )
+        from engine.guardrails import clean_untrusted, detect_jailbreak, refusal_for
+        from engine.prompts.companion_prompts import SHARED_CONSTITUTION, QUANTUM_GURU_PLATFORM_GUIDE
+
+        jb_category = detect_jailbreak(request.message)
+        if jb_category:
+            return {
+                "response": refusal_for(jb_category),
+                "success": True,
+                "score": 1.0,
+                "matched_prompt": request.message,
+            }
+
+        cleaned_message = clean_untrusted(request.message, max_len=4000)
+        system_prompt = SHARED_CONSTITUTION + "\n\n" + QUANTUM_GURU_PLATFORM_GUIDE
         response_text = await call_primary(
             system=system_prompt,
-            user=request.message,
-            temperature=0.3
+            user=cleaned_message,
+            temperature=0.3,
+            guard_text=request.message,
         )
         return {
             "response": response_text,
@@ -167,19 +177,29 @@ async def engine_assistant_chat(request: AssistantChatRequest):
 
 class ChatRequest(BaseModel):
     message: str
-    system_prompt: Optional[str] = "You are the Quantum Guru, an expert quantum computing assistant."
+    system_prompt: Optional[str] = None  # Accepted for schema compatibility; ignored server-side for security.
 
 @app.post("/engine/v2/chat")
 async def engine_v2_chat(request: ChatRequest):
     """
-    Directly query the primary reasoning model (Qwen or Llama via Groq).
+    Query the primary reasoning model with the server-enforced Quantum Guru constitution & guardrails.
+    Client-supplied system_prompt is intentionally ignored to prevent system-prompt override attacks.
     """
     try:
-        from engine.llm_client import call_primary
+        from engine.guardrails import clean_untrusted, detect_jailbreak, refusal_for
+        from engine.prompts.companion_prompts import SHARED_CONSTITUTION, QUANTUM_GURU_PLATFORM_GUIDE
+
+        jb_category = detect_jailbreak(request.message)
+        if jb_category:
+            return {"response": refusal_for(jb_category), "success": True}
+
+        cleaned_message = clean_untrusted(request.message, max_len=4000)
+        server_system_prompt = SHARED_CONSTITUTION + "\n\n" + QUANTUM_GURU_PLATFORM_GUIDE
         response = await call_primary(
-            system=request.system_prompt,
-            user=request.message,
-            temperature=0.4
+            system=server_system_prompt,
+            user=cleaned_message,
+            temperature=0.4,
+            guard_text=request.message,
         )
         return {"response": response, "success": True}
     except Exception as e:

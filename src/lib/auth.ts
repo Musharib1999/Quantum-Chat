@@ -10,6 +10,24 @@ export interface SessionIdentity {
     role: UserRole;
 }
 
+export interface SessionWithUser extends SessionIdentity {
+    user: {
+        email: string;
+        firstName?: string;
+        lastName?: string;
+        phone?: string;
+        plan?: string;
+        role?: string;
+        tokenLimit?: number;
+        tokensUsed?: number;
+        simMinutesLimit?: number;
+        simMinutesUsed?: number;
+        apiKey?: string;
+        demoExpiresAt?: Date | string | null;
+        isApproved?: boolean;
+    };
+}
+
 /**
  * Creates a new user session in the database.
  */
@@ -32,11 +50,7 @@ export async function resolveSession(req: NextRequest): Promise<SessionIdentity 
     return resolveSessionFromToken(req.cookies.get('user_session')?.value);
 }
 
-/**
- * Same checks as `resolveSession`, for callers that only have the raw cookie value
- * (e.g. server actions reading `cookies()` from next/headers).
- */
-export async function resolveSessionFromToken(sessionToken: string | null | undefined): Promise<SessionIdentity | null> {
+export async function resolveSessionWithUser(sessionToken: string | null | undefined): Promise<SessionWithUser | null> {
     try {
         await dbConnect();
 
@@ -45,13 +59,13 @@ export async function resolveSessionFromToken(sessionToken: string | null | unde
         }
 
         // Query the database to check if the session is active
-        const session = await UserSession.findOne({ token: sessionToken });
+        const session = await UserSession.findOne({ token: sessionToken }).lean<{ email: string }>();
         if (!session) {
             return null;
         }
 
         // Ensure the user still exists and is approved
-        const user = await User.findOne({ email: session.email });
+        const user = await User.findOne({ email: session.email }).lean<SessionWithUser['user']>();
         if (!user || (user.role !== 'admin' && user.isApproved === false)) {
             return null;
         }
@@ -62,11 +76,20 @@ export async function resolveSessionFromToken(sessionToken: string | null | unde
             return null;
         }
 
-        return { email: session.email, role: normalizeRole(user.role) };
+        return { email: session.email, role: normalizeRole(user.role), user };
     } catch (e) {
         console.error("[verifyUserSession] Auth check failed:", e);
         return null;
     }
+}
+
+/**
+ * Same checks as `resolveSession`, for callers that only have the raw cookie value
+ * (e.g. server actions reading `cookies()` from next/headers).
+ */
+export async function resolveSessionFromToken(sessionToken: string | null | undefined): Promise<SessionIdentity | null> {
+    const res = await resolveSessionWithUser(sessionToken);
+    return res ? { email: res.email, role: res.role } : null;
 }
 
 /**

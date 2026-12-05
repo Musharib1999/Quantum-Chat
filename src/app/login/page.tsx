@@ -69,6 +69,8 @@ function LoginForm() {
   const [password, setPassword] = useState("");
 
   const [loading, setLoading] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [slowNetworkHint, setSlowNetworkHint] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -84,8 +86,10 @@ function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || isRedirecting) return;
     setError("");
     setSuccessMsg("");
+    setSlowNetworkHint(false);
     setLoading(true);
 
     if (mode === "login" && (!email.trim() || !password)) {
@@ -99,6 +103,11 @@ function LoginForm() {
       setLoading(false);
       return;
     }
+
+    const slowTimer = setTimeout(() => setSlowNetworkHint(true), 3000);
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), 20000);
+    let navigating = false;
 
     try {
       const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/signup";
@@ -115,6 +124,7 @@ function LoginForm() {
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify(bodyPayload),
       });
 
@@ -151,7 +161,15 @@ function LoginForm() {
           }
         }
 
-        router.push(targetRedirect);
+        // Hard navigation guarantees middleware sees the fresh HttpOnly user_session cookie
+        // and bypasses any pre-login 307 redirect cached in Next.js Client Router Cache.
+        navigating = true;
+        setIsRedirecting(true);
+        if (typeof window !== "undefined") {
+          window.location.assign(targetRedirect);
+        } else {
+          router.replace(targetRedirect);
+        }
       } else {
         setSuccessMsg(
           data.message ||
@@ -161,11 +179,20 @@ function LoginForm() {
         setPassword("");
       }
     } catch (err: any) {
-      setError(
-        err.message || "Authentication failed. Please check your connection."
-      );
+      if (err?.name === "AbortError") {
+        setError("Sign-in request timed out. Please check your connection and try again.");
+      } else {
+        setError(
+          err.message || "Authentication failed. Please check your connection."
+        );
+      }
     } finally {
-      setLoading(false);
+      clearTimeout(slowTimer);
+      clearTimeout(abortTimer);
+      if (!navigating) {
+        setLoading(false);
+        setSlowNetworkHint(false);
+      }
     }
   };
 
@@ -582,16 +609,22 @@ function LoginForm() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || isRedirecting}
               className={`w-full py-3 mt-2 rounded-lg text-sm font-sans font-semibold tracking-tight transition-all active:scale-[0.98] shadow-xs flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                 isDark
                   ? "bg-zinc-200 hover:bg-white text-zinc-950"
                   : "bg-[#0F172A] hover:bg-[#1E293B] text-white"
               }`}
             >
-              {loading ? (
+              {isRedirecting ? (
+                <span>Redirecting to workspace...</span>
+              ) : loading ? (
                 <span>
-                  {mode === "login" ? "Signing in..." : "Submitting request..."}
+                  {slowNetworkHint
+                    ? "Waking up server — please wait..."
+                    : mode === "login"
+                    ? "Signing in..."
+                    : "Submitting request..."}
                 </span>
               ) : (
                 <>

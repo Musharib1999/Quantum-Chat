@@ -56,10 +56,14 @@ async def call_groq(
     tried.add(model_name)
 
     is_gpt_oss = "gpt-oss" in model_name.lower()
-    # Reasoning models (gpt-oss) consume hidden thinking tokens inside max_tokens; give them
-    # sufficient headroom + low reasoning effort so structured JSON is never truncated at 2048.
+    # Reasoning models (gpt-oss) consume hidden thinking tokens inside max_tokens, so add
+    # modest headroom (~1024) while keeping input + max_tokens comfortably below Groq's
+    # 8,000 TPM on-demand cap so large Enterprise Workbench prompts never hit HTTP 413.
+    est_input_tokens = (len(system or "") + len(user or "")) // 4 + 180
     if is_gpt_oss:
-        effective_max_tokens = min(max(max_tokens, 6144), 8192) if max_tokens > 100 else max_tokens
+        desired_max = min(max_tokens + 1024, 5120) if max_tokens > 100 else max_tokens
+        headroom = max(768, 7600 - est_input_tokens)
+        effective_max_tokens = min(desired_max, headroom)
     else:
         effective_max_tokens = min(max_tokens, 4096) if max_tokens > 100 else max_tokens
 

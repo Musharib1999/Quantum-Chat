@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import dbConnect from '../../../../lib/db';
-import User from '../../../../models/User';
-import { verifyUserSession } from '../../../../lib/auth';
+import { resolveSessionWithUser } from '../../../../lib/auth';
 import { normalizeRole } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
@@ -11,23 +9,17 @@ export async function GET(req: NextRequest) {
         // Identity comes ONLY from the verified HttpOnly session cookie.
         // The `email` query param is accepted as a hint but must match the session owner;
         // otherwise anyone could read another user's profile (including apiKey).
-        const sessionEmail = await verifyUserSession(req);
-        if (!sessionEmail) {
+        const resolved = await resolveSessionWithUser(req.cookies.get('user_session')?.value);
+        if (!resolved) {
             return NextResponse.json({ error: 'Unauthorized - user session required' }, { status: 401 });
         }
 
-        await dbConnect();
-
         const requestedEmail = new URL(req.url).searchParams.get('email');
-        if (requestedEmail && requestedEmail.trim().toLowerCase() !== sessionEmail.trim().toLowerCase()) {
+        if (requestedEmail && requestedEmail.trim().toLowerCase() !== resolved.email.trim().toLowerCase()) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
 
-        const user = await User.findOne({ email: sessionEmail });
-
-        if (!user) {
-            return NextResponse.json({ error: 'User not found' }, { status: 404 });
-        }
+        const { user } = resolved;
 
         return NextResponse.json({
             email: user.email,

@@ -78,6 +78,25 @@ function splitIntoLogicalLines(text: string): string[] {
   return logicalLines;
 }
 
+function isDiagnosticPromptText(text: string): boolean {
+  const lower = (text || "").toLowerCase();
+  if (!lower.trim()) return false;
+  return (
+    lower.includes("traceback") ||
+    lower.includes("error") ||
+    lower.includes("what went wrong") ||
+    lower.includes("what's wrong") ||
+    lower.includes("fix ") ||
+    lower.includes("fix my") ||
+    lower.includes("fix this") ||
+    lower.includes("debug") ||
+    lower.includes("diagnose") ||
+    lower.includes("/execute") ||
+    lower.includes("/run") ||
+    lower.includes("review my")
+  );
+}
+
 function LiveWorkingTrace({ isQiskit, isDark, onTick }: { isQiskit: boolean; isDark: boolean; onTick?: () => void }) {
   const steps = isQiskit
     ? [
@@ -568,32 +587,6 @@ export function OptimizationCopilot({
       }`}
       style={{ backgroundColor: isDark ? "#0E0F13" : "#FFFFFF" }}
     >
-      {/* ── STANDARDIZED GURU AI HEADER (Matches Enterprise Workbench) ── */}
-      <div
-        style={{
-          backgroundColor: isDark ? "#0E0F13" : "#F8FAFC",
-        }}
-        className={`w-full min-w-0 h-11 px-3 sm:px-4 border-b flex items-center justify-between text-xs font-mono shrink-0 ${
-          isDark ? "border-white/[0.08]" : "border-slate-200"
-        }`}
-      >
-        <div className="flex items-center space-x-2 min-w-0">
-          <Sparkles className={`w-4 h-4 shrink-0 ${isDark ? "text-zinc-200" : "text-slate-700"}`} />
-          <span className={`font-semibold whitespace-nowrap ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
-            Guru AI
-          </span>
-          <span
-            className={`text-[10px] px-1.5 py-0.5 rounded border truncate ${
-              isDark
-                ? "bg-white/[0.04] text-zinc-300 border-white/[0.12]"
-                : "bg-slate-100 text-slate-700 border-slate-300"
-            }`}
-          >
-            {assistantRoleLabel}
-          </span>
-        </div>
-      </div>
-
       {/* ── CHAT STREAM (100% Height for Conversation) ── */}
       <div
         ref={chatContainerRef}
@@ -640,7 +633,16 @@ export function OptimizationCopilot({
             </div>
           </div>
         ) : (
-          visibleMessages.map((msg) => (
+          visibleMessages.map((msg, msgIdx) => {
+          const prevUserMsg =
+            msgIdx > 0 && visibleMessages[msgIdx - 1]?.sender === "user"
+              ? visibleMessages[msgIdx - 1].text
+              : "";
+          const showLiveDiagnosticTrace =
+            isDiagnosticPromptText(prevUserMsg) ||
+            (Array.isArray(msg.pipelineSteps) && msg.pipelineSteps.length > 0);
+
+          return (
           <div
             key={msg.id}
             className={`flex flex-col w-full min-w-0 ${
@@ -648,14 +650,14 @@ export function OptimizationCopilot({
             }`}
           >
             <div
-              className={`p-3 rounded-xl border leading-relaxed text-xs font-mono min-w-0 overflow-hidden space-y-2 break-words [word-break:break-word] ${
+              className={`relative rounded-xl border leading-relaxed text-xs font-mono min-w-0 overflow-hidden space-y-2 break-words [word-break:break-word] transition-colors duration-200 ${
                 msg.sender === "user"
                   ? isDark
-                    ? "max-w-[95%] sm:max-w-[90%] border-white/[0.14] text-zinc-100"
-                    : "max-w-[95%] sm:max-w-[90%] border-slate-300 text-slate-900"
+                    ? "p-3 max-w-[88%] border-white/[0.14] text-zinc-100"
+                    : "p-3 max-w-[88%] border-slate-300 text-slate-900"
                   : isDark
-                  ? "max-w-[95%] sm:max-w-[90%] border-white/[0.08] text-zinc-200"
-                  : "max-w-[95%] sm:max-w-[90%] border-slate-200 text-slate-800"
+                  ? "pl-4 pr-3 py-3 w-full border-white/[0.13] hover:border-white/[0.2] text-zinc-200"
+                  : "pl-4 pr-3 py-3 w-full border-slate-200/90 hover:border-slate-300 text-slate-800"
               }`}
               style={{
                 backgroundColor:
@@ -664,15 +666,42 @@ export function OptimizationCopilot({
                       ? "#111216"
                       : "#F1F5F9"
                     : isDark
-                    ? "#0C0D11"
+                    ? "rgba(14, 16, 22, 0.94)"
                     : "#FFFFFF",
+                boxShadow:
+                  msg.sender === "assistant"
+                    ? isDark
+                      ? "inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 18px -6px rgba(0, 0, 0, 0.55)"
+                      : "inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 10px -4px rgba(15, 23, 42, 0.08)"
+                    : undefined,
                 boxSizing: "border-box",
               }}
             >
+              {msg.sender === "assistant" && (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute left-0 top-0 bottom-0 w-[2.5px] bg-gradient-to-b ${
+                    isDark
+                      ? "from-sky-400 via-indigo-400 to-violet-500"
+                      : "from-sky-500 via-indigo-500 to-violet-500"
+                  } ${
+                    msg.isStreaming
+                      ? "animate-pulse shadow-[0_0_12px_rgba(56,189,248,0.55)]"
+                      : "opacity-85"
+                  }`}
+                />
+              )}
               {msg.sender === "user" ? (
                 <p className="whitespace-pre-wrap text-xs font-mono leading-relaxed break-words [word-break:break-word] overflow-wrap-anywhere">{msg.text}</p>
               ) : msg.isStreaming && (!msg.text || msg.text === "Analyzing circuit and reasoning with Quantum Guru Copilot..." || msg.text === "Analyzing workspace..." || msg.text === "Thinking...") ? (
-                <LiveWorkingTrace isQiskit={isQiskit} isDark={isDark} onTick={scrollToBottom} />
+                showLiveDiagnosticTrace ? (
+                  <LiveWorkingTrace isQiskit={isQiskit} isDark={isDark} onTick={scrollToBottom} />
+                ) : (
+                  <div className={`flex items-center space-x-2 py-0.5 font-mono text-[11px] ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-sky-400" />
+                    <span>Thinking...</span>
+                  </div>
+                )
               ) : (
                 <ProgressiveAiResponse
                   msg={msg}
@@ -829,7 +858,8 @@ export function OptimizationCopilot({
               {msg.timestamp}
             </span>
           </div>
-        ))
+          );
+        })
         )}
 
         {isThinking && (

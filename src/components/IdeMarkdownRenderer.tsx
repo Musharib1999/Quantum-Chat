@@ -232,8 +232,8 @@ function IdeMarkdownRendererInner({ content, isDark = true }: IdeMarkdownRendere
             );
           },
           table: ({ children }) => (
-            <div className={`overflow-x-auto my-2 rounded border ${isDark ? 'border-zinc-800' : 'border-slate-200'}`}>
-              <table className="w-full text-left text-[12.5px]">{children}</table>
+            <div className={`overflow-x-auto max-w-full my-2 rounded border custom-scrollbar ${isDark ? 'border-zinc-800' : 'border-slate-200'}`}>
+              <table className="w-full text-left text-[12.5px] border-collapse break-normal [word-break:normal]">{children}</table>
             </div>
           ),
           thead: ({ children }) => (
@@ -254,12 +254,12 @@ function IdeMarkdownRendererInner({ content, isDark = true }: IdeMarkdownRendere
             </tr>
           ),
           th: ({ children }) => (
-            <th className={`px-2 py-1.5 font-semibold ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
+            <th className={`px-2 py-1.5 text-[11.5px] font-semibold align-top break-words [word-break:normal] ${isDark ? 'text-zinc-200' : 'text-slate-800'}`}>
               {processMathInChildren(children, isDark)}
             </th>
           ),
           td: ({ children }) => (
-            <td className={`px-2 py-1.5 ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
+            <td className={`px-2 py-1.5 text-[11.5px] align-top break-words [word-break:normal] first:min-w-[80px] first:max-w-[125px] first:font-medium ${isDark ? 'text-zinc-300' : 'text-slate-700'}`}>
               {processMathInChildren(children, isDark)}
             </td>
           ),

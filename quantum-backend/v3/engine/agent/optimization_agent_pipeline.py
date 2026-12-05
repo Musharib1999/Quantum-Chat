@@ -86,10 +86,18 @@ def is_optimization_synthesis_request(
     if not has_opt_keyword:
         return False
 
+    # Any comparison or conceptual question must NEVER trigger autonomous QUBO synthesis
+    if re.search(
+        r"\b(compare|comparison|contrast|versus|vs\.?|difference(?:s)?\s+between|pros\s+and\s+cons|"
+        r"which\s+is\s+better|when\s+(?:should\s+i|to)\s+use|overview\s+of)\b",
+        msg_l,
+    ):
+        return False
+
     is_pure_question = (
         any(msg_l.startswith(k) for k in [
             "what is", "what are", "what does", "explain", "how does", "how do",
-            "why is", "why does", "tell me about", "define", "difference between"
+            "why is", "why does", "tell me about", "define", "difference between", "compare"
         ]) or
         bool(re.search(r'\b(what is|what are|what does|explain|how does|how do|why does|tell me about|analyze|inspect)\b', msg_l))
     ) and not any(re.search(r'\b' + re.escape(v) + r'\b', msg_l) for v in ["formulate", "solve", "generate", "create", "build", "write", "code", "run", "execute", "synthesize", "optimize"])
@@ -99,8 +107,7 @@ def is_optimization_synthesis_request(
 
     has_intent = (
         any(re.search(r'\b' + re.escape(v) + r'\b', msg_l) for v in synthesis_verbs) or
-        any(k in msg_l for k in ["/run", "/execute", "solve now", "run solver", "find optimal"]) or
-        bool(re.search(r'\b(with|for|using|budget|projects|assets|nodes|edges)\b', msg_l))
+        any(k in msg_l for k in ["/run", "/execute", "solve now", "run solver", "find optimal"])
     )
 
     return has_intent

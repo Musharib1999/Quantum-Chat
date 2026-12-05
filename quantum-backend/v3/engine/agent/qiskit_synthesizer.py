@@ -76,6 +76,14 @@ def is_circuit_synthesis_request(message: str) -> bool:
     if '[framework mismatch error]' in msg_l or 'framework mismatch' in msg_l:
         return False
 
+    # Reject conceptual comparisons (e.g., "compare CUDA-Q with D-Wave and Qiskit")
+    if re.search(
+        r"\b(compare|comparison|contrast|versus|vs\.?|difference(?:s)?\s+between|pros\s+and\s+cons|"
+        r"which\s+is\s+better|when\s+(?:should\s+i|to)\s+use)\b",
+        msg_l,
+    ):
+        return False
+
     # 2. Check for explicit question / explanatory inquiry
     is_question = (
         any(msg_l.startswith(k) for k in PURE_QA_KEYWORDS) or
