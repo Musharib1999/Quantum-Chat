@@ -37,6 +37,7 @@ import {
 import { LatexMath } from "../optimization/LatexMath";
 import IdeMarkdownRenderer from "../IdeMarkdownRenderer";
 import { VisualPlanView } from "./VisualPlanView";
+import { HistoryView } from "./HistoryView";
 import {
   MathematicalModel,
   OptimizationVariable,
@@ -63,7 +64,7 @@ import {
 // Dynamically import Monaco Editor to avoid SSR hydration mismatch
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
-export type WorkbenchTab = "model" | "q_matrix" | "solver" | "feasibility" | "deploy" | "code" | "results" | "visual_plan";
+export type WorkbenchTab = "model" | "q_matrix" | "solver" | "feasibility" | "deploy" | "code" | "results" | "visual_plan" | "history";
 
 export interface GuruAiMessage {
   id: string;
@@ -282,6 +283,7 @@ export function EnterpriseWorkbench({
   onUpdateTerminalLogs,
 }: EnterpriseWorkbenchProps) {
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("code");
+  const [showQuboDrawer, setShowQuboDrawer] = useState<boolean>(false);
   const [activeCodeFile, setActiveCodeFile] = useState<"solution.py" | "ortools_baseline.py">("solution.py");
   const [resultVarFilter, setResultVarFilter] = useState<"active" | "all">("active");
 
@@ -888,152 +890,54 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
             isDark ? "border-white/[0.08]" : "border-slate-200"
           }`}
         >
-        {/* Workflow Tabs: Model | Q Matrix | Solver strategy | Feasibility & presolve | Deploy | Code */}
-        <div className="flex items-center gap-1 sm:gap-1.5 md:gap-1.5 overflow-x-auto no-scrollbar h-full min-w-0 flex-1">
-          <button
-            onClick={() => handleSelectTab("model")}
-            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
-              activeTab === "model"
-                ? isDark
-                  ? "border-sky-400 text-sky-300 font-semibold"
-                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
-                : isDark
-                ? "border-transparent text-zinc-400 hover:text-zinc-200"
-                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
-            }`}
-          >
-            <span>Model</span>
-          </button>
-
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
-
-          <button
-            onClick={() => handleSelectTab("q_matrix")}
-            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1.5 shrink-0 cursor-pointer border-b-2 -mb-px ${
-              activeTab === "q_matrix"
-                ? isDark
-                  ? "border-sky-400 text-sky-300 font-semibold"
-                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
-                : isDark
-                ? "border-transparent text-zinc-400 hover:text-zinc-200"
-                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
-            }`}
-          >
-            <span>Q Matrix</span>
-            {qMatrix && (
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full border ${
-                isDark
-                  ? "bg-sky-500/15 text-sky-400 border-sky-500/30"
-                  : "bg-[#ECFEFF] text-[#0E7490] border-[#A5F3FC]"
-              }`}>
-                {qMatrix.size}×{qMatrix.size}
-              </span>
-            )}
-          </button>
-
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
-
-          <button
-            onClick={() => handleSelectTab("solver")}
-            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
-              activeTab === "solver"
-                ? isDark
-                  ? "border-sky-400 text-sky-300 font-semibold"
-                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
-                : isDark
-                ? "border-transparent text-zinc-400 hover:text-zinc-200"
-                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
-            }`}
-          >
-            <span>Solver</span>
-          </button>
-
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
-
-          <button
-            onClick={() => handleSelectTab("feasibility")}
-            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
-              activeTab === "feasibility"
-                ? isDark
-                  ? "border-sky-400 text-sky-300 font-semibold"
-                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
-                : isDark
-                ? "border-transparent text-zinc-400 hover:text-zinc-200"
-                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
-            }`}
-          >
-            <span>Feasibility</span>
-          </button>
-
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
-
-          <button
-            onClick={() => handleSelectTab("deploy")}
-            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center shrink-0 cursor-pointer border-b-2 -mb-px ${
-              activeTab === "deploy"
-                ? isDark
-                  ? "border-sky-400 text-sky-300 font-semibold"
-                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
-                : isDark
-                ? "border-transparent text-zinc-400 hover:text-zinc-200"
-                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
-            }`}
-          >
-            <span>Deploy</span>
-          </button>
-
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
-
-          <button
-            onClick={() => handleSelectTab("code")}
-            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1 shrink-0 cursor-pointer border-b-2 -mb-px ${
-              activeTab === "code"
-                ? isDark
-                  ? "border-sky-400 text-sky-300 font-semibold"
-                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
-                : isDark
-                ? "border-transparent text-zinc-400 hover:text-zinc-200"
-                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
-            }`}
-          >
-            <FileCode className={`w-3.5 h-3.5 ${isDark ? "text-sky-400" : activeTab === "code" ? "text-[#4F46E5]" : "text-[#64748B]"}`} />
-            <span>Code</span>
-          </button>
-
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
-
-          <button
-            onClick={() => handleSelectTab("results")}
-            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1 shrink-0 cursor-pointer border-b-2 -mb-px ${
-              activeTab === "results"
-                ? isDark
-                  ? "border-sky-400 text-sky-300 font-semibold"
-                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
-                : isDark
-                ? "border-transparent text-zinc-400 hover:text-zinc-200"
-                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
-            }`}
-          >
-            <span>Result</span>
-          </button>
-
-          <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
-
-          <button
-            onClick={() => handleSelectTab("visual_plan")}
-            className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1.5 shrink-0 cursor-pointer border-b-2 -mb-px ${
-              activeTab === "visual_plan"
-                ? isDark
-                  ? "border-sky-400 text-sky-300 font-semibold"
-                  : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
-                : isDark
-                ? "border-transparent text-zinc-400 hover:text-zinc-200"
-                : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
-            }`}
-          >
-            <Layers className={`w-3.5 h-3.5 ${isDark ? "text-sky-400" : activeTab === "visual_plan" ? "text-[#4F46E5]" : "text-[#64748B]"}`} />
-            <span>Visual Plan</span>
-          </button>
+        {/* Workflow Tabs: Model | Code | Solver | Feasibility | Results | Visual | History */}
+        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar h-full min-w-0 flex-1">
+          {(
+            [
+              { id: "model", label: "Model" },
+              { id: "code", label: "Code" },
+              { id: "solver", label: "Solver" },
+              { id: "feasibility", label: "Feasibility" },
+              { id: "results", label: "Results" },
+              { id: "visual_plan", label: "Visual" },
+              {
+                id: "history",
+                label: "History",
+                badge: executionHistory.length > 0 ? String(executionHistory.length) : undefined,
+              },
+            ] as Array<{ id: WorkbenchTab; label: string; badge?: string }>
+          ).map((tab, idx) => (
+            <React.Fragment key={tab.id}>
+              {idx > 0 && (
+                <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
+              )}
+              <button
+                onClick={() => handleSelectTab(tab.id)}
+                className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1.5 shrink-0 cursor-pointer border-b-2 -mb-px ${
+                  activeTab === tab.id
+                    ? isDark
+                      ? "border-sky-400 text-sky-300 font-semibold"
+                      : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
+                    : isDark
+                    ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                    : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.badge && (
+                  <span
+                    className={`text-[9.5px] px-1.5 py-0.2 rounded-full border ${
+                      isDark
+                        ? "bg-white/[0.06] text-zinc-300 border-white/[0.12]"
+                        : "bg-slate-100 text-slate-600 border-slate-200"
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            </React.Fragment>
+          ))}
         </div>
       </div>
 
@@ -1060,8 +964,21 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
             variables={variables}
             feasibilityResults={feasibilityResults}
             execution={execution}
+            penaltyLambda={penaltyLambda}
             onReSolve={onReSolve}
             isSolving={isSolving}
+          />
+        )}
+
+        {/* ════════════════════════════════════════════════════════════════════════════════ */}
+        {/* TAB: EXECUTION & COMPILATION HISTORY                                            */}
+        {/* ════════════════════════════════════════════════════════════════════════════════ */}
+        {activeTab === "history" && (
+          <HistoryView
+            isDark={isDark}
+            executionHistory={executionHistory}
+            onRestoreRun={onRestoreRun}
+            currentPenaltyLambda={penaltyLambda}
           />
         )}
 
@@ -1424,13 +1341,41 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                 </div>
               )}
             </div>
+
+            {/* Collapsible Advanced QUBO Matrix Drawer (hidden by default for clean executive flow) */}
+            {qMatrix && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowQuboDrawer((v) => !v)}
+                  className={`w-full px-3.5 py-2.5 rounded-xl border flex items-center justify-between text-xs font-mono transition-colors cursor-pointer ${
+                    isDark
+                      ? "bg-[#0C0D11] hover:bg-white/[0.04] border-white/[0.1] text-zinc-300"
+                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
+                  }`}
+                >
+                  <span className="flex items-center space-x-2">
+                    <Cpu className={`w-3.5 h-3.5 ${isDark ? "text-sky-400" : "text-indigo-600"}`} />
+                    <span className="font-semibold">Advanced · Inspect QUBO Matrix</span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${
+                      isDark ? "bg-sky-500/10 text-sky-300 border-sky-500/30" : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                    }`}>
+                      {qMatrix.size}×{qMatrix.size} · {qMatrix.nnz} couplers
+                    </span>
+                  </span>
+                  <span className={`text-[10.5px] ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                    {showQuboDrawer ? "Hide ▲" : "Expand ▼"}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
-        {/* TAB 2: Q MATRIX (DEDICATED QUBO COUPLING MATRIX & HEATMAP)                        */}
+        {/* ADVANCED QUBO COUPLING MATRIX & HEATMAP (Rendered inside Model drawer)          */}
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
-        {activeTab === "q_matrix" && (
+        {(activeTab === "q_matrix" || (activeTab === "model" && showQuboDrawer)) && (
           <div className="space-y-5">
             {!qMatrix ? (
               <div
@@ -2316,23 +2261,29 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
               </div>
 
               <div className="flex items-center space-x-2 shrink-0">
-                {/* Inline Penalty λ Control synced live with solution.py */}
-                <div className="flex items-center space-x-1.5 px-2 py-0.5 rounded-md bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08]">
-                  <span className="text-[11px] text-slate-600 dark:text-zinc-400">λ:</span>
-                  <input
-                    type="number"
-                    min="0.1"
-                    step="0.5"
-                    value={penaltyLambda}
-                    onChange={(e) => handleInlinePenaltyChange(parseFloat(e.target.value) || 1.0)}
-                    className={`w-14 px-1.5 py-0.5 text-[11px] font-mono rounded border outline-none font-semibold ${
+                {/* Inline Penalty λ Control — QUBO (solution.py) only; OR-Tools enforces hard constraints natively */}
+                {activeCodeFile === "solution.py" && (
+                  <label
+                    className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-md border transition-colors ${
                       isDark
-                        ? "bg-[#111216] border-white/[0.12] text-zinc-100 focus:border-white/[0.3]"
-                        : "bg-slate-50 focus:bg-white border-slate-300 focus:border-[#2E65BF] text-slate-900"
+                        ? "bg-white/[0.03] border-white/[0.12] focus-within:border-sky-400/50"
+                        : "bg-white border-slate-300 focus-within:border-[#4F46E5]"
                     }`}
                     title="QUBO Constraint Penalty Multiplier (λ) — live-updates solution.py"
-                  />
-                </div>
+                  >
+                    <span className="text-[11px] text-slate-500 dark:text-zinc-400 select-none">λ</span>
+                    <input
+                      type="number"
+                      min="0.1"
+                      step="0.5"
+                      value={penaltyLambda}
+                      onChange={(e) => handleInlinePenaltyChange(parseFloat(e.target.value) || 1.0)}
+                      className={`w-14 bg-transparent border-0 p-0 text-[11px] font-mono outline-none font-semibold tabular-nums ${
+                        isDark ? "text-zinc-100" : "text-slate-900"
+                      }`}
+                    />
+                  </label>
+                )}
               </div>
             </div>
 

@@ -13,6 +13,7 @@ import {
   Share2,
   BarChart3,
   Network,
+  FileDown,
 } from "lucide-react";
 import {
   MathematicalModel,
@@ -20,6 +21,7 @@ import {
   FeasibilityCheckResult,
   SolverExecution,
 } from "./types";
+import { openExecutiveBriefPdf } from "./exportExecutiveBrief";
 
 export interface VisualPlanViewProps {
   isDark: boolean;
@@ -29,6 +31,7 @@ export interface VisualPlanViewProps {
   variables: OptimizationVariable[];
   feasibilityResults: FeasibilityCheckResult[];
   execution?: SolverExecution | null;
+  penaltyLambda?: number;
   onReSolve: () => void;
   isSolving: boolean;
 }
@@ -42,6 +45,8 @@ interface GridCellInfo {
   col: number;
   coeff: number | null;
 }
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Parse linear coefficients from mathModel.objectiveExpr (e.g. "9*x_0_0 + 13*x_0_1 - 4*y") */
 function parseObjectiveCoefficients(expr: string): Record<string, number> {
@@ -144,6 +149,53 @@ function inferAxisLabels(
   let colLabel = "Col";
   let rowNames: string[] = [];
   let colNames: string[] = [];
+
+  // A0. Extract Python/JSON string list assignments like `crew_ids = ["CRW-847291", ...]`
+  const listAssignMatches = text.matchAll(/([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\[([\s\S]*?)\]/g);
+  for (const am of listAssignMatches) {
+    const varHint = am[1].toLowerCase();
+    const quoted = Array.from(am[2].matchAll(/["']([^"'\n]{1,36})["']/g)).map((q) => q[1].trim());
+    if (quoted.length === rows || quoted.length === cols) {
+      const looksLikeCol = /(col|flight|shift|site|mode|slot|plant|job|route|board|bin|truck|target|dest)/i.test(varHint);
+      const looksLikeRow = /(row|crew|eng|staff|nurse|tech|order|task|activ|machine|driver|desk|cell|line|src)/i.test(varHint);
+      if (looksLikeRow && quoted.length === rows && rowNames.length === 0) {
+        rowNames = quoted;
+      } else if (looksLikeCol && quoted.length === cols && colNames.length === 0) {
+        colNames = quoted;
+      } else if (quoted.length === rows && rowNames.length === 0) {
+        rowNames = quoted;
+      } else if (quoted.length === cols && colNames.length === 0) {
+        colNames = quoted;
+      }
+    }
+  }
+
+  // A1. Extract bullet/line arrow or colon mappings like `- F0 → FLT-829461` or `C0 -> CRW-847291`
+  const arrowGroups = new Map<string, Array<{ idx: number; label: string }>>();
+  for (const line of text.split(/\n/)) {
+    const m = line.match(/^\s*[-•*]?\s*([A-Za-z_]{0,16})(\d+)\s*(?:→|->|=>|=)\s*([A-Za-z0-9][A-Za-z0-9\s&/_-]{0,36}?)\s*$/);
+    if (m) {
+      const prefix = (m[1] || "").toLowerCase();
+      const idx = parseInt(m[2], 10);
+      const label = m[3].trim();
+      if (!arrowGroups.has(prefix)) arrowGroups.set(prefix, []);
+      arrowGroups.get(prefix)!.push({ idx, label });
+    }
+  }
+  for (const [prefix, entries] of arrowGroups.entries()) {
+    const ordered = entries.sort((a, b) => a.idx - b.idx).map((e) => e.label);
+    const looksLikeCol = /^(f|flt|flight|s|shift|m|mode|p|plant|col|j|job|r|route)/i.test(prefix);
+    const looksLikeRow = /^(c|crw|crew|e|eng|t|task|a|act|row|o|ord|d|drv)/i.test(prefix);
+    if (looksLikeCol && ordered.length === cols && colNames.length === 0) {
+      colNames = ordered;
+    } else if (looksLikeRow && ordered.length === rows && rowNames.length === 0) {
+      rowNames = ordered;
+    } else if (ordered.length === rows && rowNames.length === 0) {
+      rowNames = ordered;
+    } else if (ordered.length === cols && colNames.length === 0) {
+      colNames = ordered;
+    }
+  }
 
   // A. Extract explicit indexed enum names like "(0=Normal, 1=Fast, 2=Crash)"
   const enumParenMatches = text.matchAll(/\(([^()]*\b0\s*=\s*[^()]+)\)/g);
@@ -346,12 +398,15 @@ export function VisualPlanView({
   variables,
   feasibilityResults,
   execution,
+  penaltyLambda,
   onReSolve,
   isSolving,
 }: VisualPlanViewProps) {
   const hasClassical = Boolean(execution?.solverComparison?.classical);
   const [viewMode, setViewMode] = useState<SolverViewMode>("quantum");
   const [twoDSubView, setTwoDSubView] = useState<"grid" | "bipartite">("grid");
+  const [oneDSubView, setOneDSubView] = useState<"board" | "scatter">("board");
+  const [hovered1DName, setHovered1DName] = useState<string | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState<{
     key: string;
     rowTitle: string;
@@ -616,105 +671,126 @@ export function VisualPlanView({
           viewBox={`0 0 ${svgW} ${svgH}`}
           className="w-full max-w-2xl mx-auto h-auto select-none"
         >
-          {/* Edges */}
-          {edges.map((e, idx) => {
-            const y1 = padY + e.r * leftStep + leftStep / 2;
-            const y2 = padY + e.c * rightStep + rightStep / 2;
-            const cx1 = leftX + 115;
-            const cx2 = rightX - 115;
-            const stroke =
-              e.kind === "both"
-                ? isDark ? "#34d399" : "#059669"
-                : e.kind === "quantum"
-                ? isDark ? "#38bdf8" : "#0284c7"
-                : isDark ? "#a78bfa" : "#7c3aed";
-            const dash = e.kind === "both" ? undefined : effectiveViewMode === "diff" ? "6 4" : undefined;
-            // Stagger cost pill along the cubic Bezier curve so crossing edges never overlap at t=0.5
-            const t = 0.26 + ((e.r * 2 + e.c) % 4) * 0.16;
-            const mt = 1 - t;
-            const x0 = leftX + 12;
-            const x3 = rightX - 12;
-            const midX =
-              mt * mt * mt * x0 +
-              3 * mt * mt * t * cx1 +
-              3 * mt * t * t * cx2 +
-              t * t * t * x3;
-            const midY =
-              mt * mt * mt * y1 +
-              3 * mt * mt * t * y1 +
-              3 * mt * t * t * y2 +
-              t * t * t * y2;
-            const edgeKey = `${e.r}-${e.c}-${e.kind}-${idx}`;
-            const isHovered = hoveredEdge?.key === edgeKey;
-            const isDimmed = hoveredEdge !== null && !isHovered;
-            const rowTitle = axisLabels.rowNames[e.r] || `${axisLabels.rowLabel} ${e.r}`;
-            const colTitle = axisLabels.colNames[e.c] || `${axisLabels.colLabel} ${e.c}`;
-            const kindLabel =
-              e.kind === "both"
-                ? "Both Match"
-                : e.kind === "quantum"
-                ? "Quantum (D-Wave)"
-                : "Classical (OR-Tools)";
-            return (
-              <g
-                key={edgeKey}
-                className="cursor-pointer"
-                onMouseEnter={() =>
-                  setHoveredEdge({
-                    key: edgeKey,
-                    rowTitle,
-                    colTitle,
-                    varName: e.varName,
-                    coeff: e.coeff,
-                    kindLabel,
-                    stroke,
-                  })
-                }
-                onMouseLeave={() => setHoveredEdge((prev) => (prev?.key === edgeKey ? null : prev))}
-              >
-                {/* Invisible wider hit-target for effortless instant hover */}
-                <path
-                  d={`M ${leftX + 12} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${rightX - 12} ${y2}`}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={14}
-                />
-                <path
-                  d={`M ${leftX + 12} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${rightX - 12} ${y2}`}
-                  fill="none"
-                  stroke={stroke}
-                  strokeWidth={isHovered ? 3.5 : e.kind === "both" ? 2.5 : 2}
-                  strokeDasharray={dash}
-                  strokeOpacity={isDimmed ? 0.22 : 0.95}
-                  style={{ transition: "stroke-opacity 120ms ease, stroke-width 120ms ease" }}
-                />
-                {e.coeff !== null && (
-                  <g transform={`translate(${midX}, ${midY})`}>
-                    <rect
-                      x={-18}
-                      y={-9}
-                      width={36}
-                      height={18}
-                      rx={5}
-                      fill={isDark ? "#0C0D11" : "#FFFFFF"}
-                      stroke={stroke}
-                      strokeWidth={1}
-                    />
-                    <text
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fontSize="10"
-                      fontFamily="monospace"
-                      fill={stroke}
-                      fontWeight="600"
-                    >
-                      {e.coeff}
-                    </text>
-                  </g>
-                )}
-              </g>
+        {/* Edges (with collision-free cost pill placement; hides redundant identical pills on QAP problems) */}
+          {(() => {
+            const distinctCoeffs = new Set(
+              edges.filter((e) => e.coeff !== null).map((e) => e.coeff)
             );
-          })}
+            const showEdgePills = edges.length <= 1 || distinctCoeffs.size > 1;
+            const placedPills: Array<{ x: number; y: number }> = [];
+            const candidateTs = [0.22, 0.78, 0.34, 0.66, 0.45, 0.55, 0.16, 0.84, 0.28, 0.72, 0.5];
+            return edges.map((e, idx) => {
+              const y1 = padY + e.r * leftStep + leftStep / 2;
+              const y2 = padY + e.c * rightStep + rightStep / 2;
+              const cx1 = leftX + 115;
+              const cx2 = rightX - 115;
+              const stroke =
+                e.kind === "both"
+                  ? isDark ? "#34d399" : "#059669"
+                  : e.kind === "quantum"
+                  ? isDark ? "#38bdf8" : "#0284c7"
+                  : isDark ? "#a78bfa" : "#7c3aed";
+              const dash = e.kind === "both" ? undefined : effectiveViewMode === "diff" ? "6 4" : undefined;
+              const x0 = leftX + 12;
+              const x3 = rightX - 12;
+
+              const evalBezier = (tVal: number) => {
+                const mt = 1 - tVal;
+                return {
+                  x: mt * mt * mt * x0 + 3 * mt * mt * tVal * cx1 + 3 * mt * tVal * tVal * cx2 + tVal * tVal * tVal * x3,
+                  y: mt * mt * mt * y1 + 3 * mt * mt * tVal * y1 + 3 * mt * tVal * tVal * y2 + tVal * tVal * tVal * y2,
+                };
+              };
+
+              // Pick the first t along the Bezier curve that does not collide with any previously placed pill
+              const startOffset = idx % candidateTs.length;
+              let bestPt = evalBezier(candidateTs[startOffset]);
+              for (let k = 0; k < candidateTs.length; k++) {
+                const pt = evalBezier(candidateTs[(startOffset + k) % candidateTs.length]);
+                const collides = placedPills.some(
+                  (p) => Math.abs(p.x - pt.x) < 42 && Math.abs(p.y - pt.y) < 22
+                );
+                if (!collides) {
+                  bestPt = pt;
+                  break;
+                }
+              }
+              placedPills.push(bestPt);
+              const midX = bestPt.x;
+              const midY = bestPt.y;
+
+              const edgeKey = `${e.r}-${e.c}-${e.kind}-${idx}`;
+              const isHovered = hoveredEdge?.key === edgeKey;
+              const isDimmed = hoveredEdge !== null && !isHovered;
+              const rowTitle = axisLabels.rowNames[e.r] || `${axisLabels.rowLabel} ${e.r}`;
+              const colTitle = axisLabels.colNames[e.c] || `${axisLabels.colLabel} ${e.c}`;
+              const kindLabel =
+                e.kind === "both"
+                  ? "Both Match"
+                  : e.kind === "quantum"
+                  ? "Quantum (D-Wave)"
+                  : "Classical (OR-Tools)";
+              return (
+                <g
+                  key={edgeKey}
+                  className="cursor-pointer"
+                  onMouseEnter={() =>
+                    setHoveredEdge({
+                      key: edgeKey,
+                      rowTitle,
+                      colTitle,
+                      varName: e.varName,
+                      coeff: e.coeff,
+                      kindLabel,
+                      stroke,
+                    })
+                  }
+                  onMouseLeave={() => setHoveredEdge((prev) => (prev?.key === edgeKey ? null : prev))}
+                >
+                  {/* Invisible wider hit-target for effortless instant hover */}
+                  <path
+                    d={`M ${leftX + 12} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${rightX - 12} ${y2}`}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={14}
+                  />
+                  <path
+                    d={`M ${leftX + 12} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${rightX - 12} ${y2}`}
+                    fill="none"
+                    stroke={stroke}
+                    strokeWidth={isHovered ? 3.5 : e.kind === "both" ? 2.5 : 2}
+                    strokeDasharray={dash}
+                    strokeOpacity={isDimmed ? 0.22 : 0.95}
+                    style={{ transition: "stroke-opacity 120ms ease, stroke-width 120ms ease" }}
+                  />
+                  {showEdgePills && e.coeff !== null && (
+                    <g transform={`translate(${midX}, ${midY})`}>
+                      <rect
+                        x={-18}
+                        y={-9}
+                        width={36}
+                        height={18}
+                        rx={5}
+                        fill={isDark ? "#0C0D11" : "#FFFFFF"}
+                        stroke={stroke}
+                        strokeWidth={isHovered ? 1.6 : 1}
+                      />
+                      <text
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize="10"
+                        fontFamily="monospace"
+                        fill={stroke}
+                        fontWeight="600"
+                      >
+                        {e.coeff}
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            });
+          })()}
 
           {/* Left nodes (Rows) */}
           {Array.from({ length: gridInfo.rows }).map((_, r) => {
@@ -962,182 +1038,186 @@ export function VisualPlanView({
 
   return (
     <div className="space-y-4 font-mono text-xs">
-      {/* ── TOP HEADER: ARCHETYPE + SOLVER COMPARISON SWITCHER ── */}
-      <div
-        className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${
-          isDark
-            ? "bg-[#0C0D11] border-white/[0.1]"
-            : "bg-white border-slate-200 shadow-xs"
-        }`}
-      >
-        <div className="flex items-center space-x-2.5 min-w-0">
-          <div
-            className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${
-              isDark
-                ? "bg-sky-500/10 border-sky-400/30 text-sky-400"
-                : "bg-indigo-50 border-indigo-200 text-indigo-600"
-            }`}
-          >
-            {archetype === "graph" ? (
-              <Network className="w-4 h-4" />
-            ) : archetype === "portfolio" ? (
-              <BarChart3 className="w-4 h-4" />
-            ) : (
-              <Grid3X3 className="w-4 h-4" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center space-x-2 flex-wrap">
-              <span className={`font-semibold text-xs ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
-                Visual Solution Plan
-              </span>
-              <span
-                className={`text-[10px] px-2 py-0.5 rounded-full border ${
-                  isDark
-                    ? "bg-white/[0.04] border-white/[0.12] text-zinc-300"
-                    : "bg-slate-100 border-slate-200 text-slate-700"
-                }`}
-              >
-                {archetypeLabel[archetype]}
-              </span>
-            </div>
-            <div className={`text-[11px] truncate ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
-              {problemTitle}
-            </div>
-          </div>
-        </div>
-
-        {/* Solver Toggle: Quantum vs Classical vs Diff */}
+      {/* ── FRAMELESS SINGLE-ROW TOOLBAR (No redundant headline box) ── */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           className={`inline-flex items-center p-0.5 rounded-lg border ${
             isDark ? "bg-black/40 border-white/[0.1]" : "bg-slate-100 border-slate-200"
           }`}
         >
-          <button
-            type="button"
-            onClick={() => setViewMode("quantum")}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-              effectiveViewMode === "quantum"
-                ? isDark
-                  ? "bg-sky-500/20 text-sky-300 border border-sky-400/40"
-                  : "bg-white text-sky-700 shadow-xs border border-sky-200"
-                : isDark
-                ? "text-zinc-400 hover:text-zinc-200"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Sparkles className="w-3 h-3" />
-            <span>Quantum (D-Wave)</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("quantum")}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                effectiveViewMode === "quantum"
+                  ? isDark
+                    ? "bg-sky-500/20 text-sky-300 border border-sky-400/40"
+                    : "bg-white text-sky-700 shadow-xs border border-sky-200"
+                  : isDark
+                  ? "text-zinc-400 hover:text-zinc-200"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>Quantum (D-Wave)</span>
+            </button>
 
-          {hasClassical && (
-            <>
-              <button
-                type="button"
-                onClick={() => setViewMode("classical")}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-                  effectiveViewMode === "classical"
-                    ? isDark
-                      ? "bg-violet-500/20 text-violet-300 border border-violet-400/40"
-                      : "bg-white text-indigo-700 shadow-xs border border-indigo-200"
-                    : isDark
-                    ? "text-zinc-400 hover:text-zinc-200"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <Cpu className="w-3 h-3" />
-                <span>Classical (OR-Tools)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setViewMode("diff")}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
-                  effectiveViewMode === "diff"
-                    ? isDark
-                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
-                      : "bg-white text-emerald-700 shadow-xs border border-emerald-200"
-                    : isDark
-                    ? "text-zinc-400 hover:text-zinc-200"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <GitCompare className="w-3 h-3" />
-                <span>Compare Diff</span>
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* ── EXECUTIVE KPI STRIP ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div
-          className={`rounded-xl border p-3 ${
-            isDark ? "bg-[#0C0D11] border-white/[0.08]" : "bg-white border-slate-200"
-          }`}
-        >
-          <div className={`text-[10px] uppercase tracking-wider ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
-            {mathModel?.objectiveSense || "Objective"} Value
-          </div>
-          <div className={`text-base font-bold mt-1 ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
-            {activeObj !== null ? activeObj.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—"}
-          </div>
-        </div>
-
-        <div
-          className={`rounded-xl border p-3 ${
-            isDark ? "bg-[#0C0D11] border-white/[0.08]" : "bg-white border-slate-200"
-          }`}
-        >
-          <div className={`text-[10px] uppercase tracking-wider ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
-            Feasibility
-          </div>
-          <div className="mt-1 flex items-center space-x-1.5">
-            {activeFeasible ? (
+            {hasClassical && (
               <>
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span className="text-sm font-bold text-emerald-400">Feasible</span>
-              </>
-            ) : (
-              <>
-                <AlertTriangle className="w-4 h-4 text-amber-400" />
-                <span className="text-sm font-bold text-amber-400">Violated</span>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("classical")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                    effectiveViewMode === "classical"
+                      ? isDark
+                        ? "bg-violet-500/20 text-violet-300 border border-violet-400/40"
+                        : "bg-white text-indigo-700 shadow-xs border border-indigo-200"
+                      : isDark
+                      ? "text-zinc-400 hover:text-zinc-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Cpu className="w-3 h-3" />
+                  <span>Classical (OR-Tools)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setViewMode("diff")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                    effectiveViewMode === "diff"
+                      ? isDark
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                        : "bg-white text-emerald-700 shadow-xs border border-emerald-200"
+                      : isDark
+                      ? "text-zinc-400 hover:text-zinc-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <GitCompare className="w-3 h-3" />
+                  <span>Compare Diff</span>
+                </button>
               </>
             )}
           </div>
-        </div>
 
-        <div
-          className={`rounded-xl border p-3 ${
-            isDark ? "bg-[#0C0D11] border-white/[0.08]" : "bg-white border-slate-200"
-          }`}
-        >
-          <div className={`text-[10px] uppercase tracking-wider ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
-            Active Selections
-          </div>
-          <div className={`text-base font-bold mt-1 ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
-            {activeSelected.size}
-            <span className={`text-xs font-normal ml-1 ${isDark ? "text-zinc-500" : "text-slate-400"}`}>
-              / {decisionItems.length}
+          <button
+            type="button"
+            onClick={() => {
+              const selectedRows: Array<{
+                label: string;
+                detail?: string;
+                cost?: number | null;
+                value?: number | null;
+                roi?: number | null;
+              }> = [];
+              if (gridInfo.is2D) {
+                for (let r = 0; r < gridInfo.rows; r++) {
+                  for (let c = 0; c < gridInfo.cols; c++) {
+                    const cell = gridInfo.cellMap.get(`${r}_${c}`);
+                    if (cell && activeSelected.has(cell.varName)) {
+                      selectedRows.push({
+                        label: `${axisLabels.rowNames[r]} → ${axisLabels.colNames[c]}`,
+                        detail: cell.varName,
+                        value: cell.coeff,
+                      });
+                    }
+                  }
+                }
+              } else {
+                const primaryCap = (mathModel?.constraints || []).find(
+                  (c) => c.op === "<=" && c.rightVal !== null && c.rightVal > 0
+                );
+                const capCoeffs = primaryCap ? parseObjectiveCoefficients(primaryCap.leftExpr) : {};
+                decisionItems.forEach((item, idx) => {
+                  const sel = effectiveViewMode === "classical" ? item.cSel : item.qSel;
+                  if (!sel) return;
+                  const isGenericVar = /^[a-z]+_?\d+$/i.test(item.name);
+                  const displayLabel = isGenericVar && itemEntityNoun ? `${itemEntityNoun} ${idx}` : item.name;
+                  const cost = capCoeffs[item.name] ?? null;
+                  const val = item.coeff !== null ? Math.abs(item.coeff) : null;
+                  selectedRows.push({
+                    label: displayLabel,
+                    detail: item.name,
+                    cost,
+                    value: val,
+                    roi: cost && cost > 0 && val !== null ? val / cost : null,
+                  });
+                });
+              }
+              openExecutiveBriefPdf({
+                problemTitle,
+                problemText,
+                mathModel,
+                variables,
+                feasibilityResults,
+                execution,
+                penaltyLambda,
+                selectedRows,
+                excludedCount: Math.max(0, decisionItems.length - selectedRows.length),
+                archetypeLabel: archetypeLabel[archetype],
+                displayObjective: activeObj,
+              });
+            }}
+            className={`inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer active:scale-95 ${
+              isDark
+                ? "bg-white/[0.06] hover:bg-white/[0.12] border-white/[0.16] text-zinc-100"
+                : "bg-slate-900 hover:bg-slate-800 border-slate-900 text-white shadow-xs"
+            }`}
+            title="Open print-ready Executive Decision Brief (Save as PDF)"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            <span>Export Brief (PDF)</span>
+          </button>
+      </div>
+
+      {/* ── COMPACT 1-LINE STATUS RIBBON (Keeps visual diagram above the fold) ── */}
+      <div
+        className={`rounded-xl border px-3.5 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] ${
+          isDark ? "bg-[#0C0D11] border-white/[0.08]" : "bg-slate-50/80 border-slate-200"
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="inline-flex items-center space-x-1.5">
+            <span className={`uppercase text-[10px] tracking-wider ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+              {mathModel?.objectiveSense || "Objective"}:
             </span>
-          </div>
+            <strong className={`text-xs ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+              {activeObj !== null ? activeObj.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—"}
+            </strong>
+          </span>
+
+          <span className={isDark ? "text-white/[0.12]" : "text-slate-300"}>|</span>
+
+          <span className="inline-flex items-center space-x-1">
+            {activeFeasible ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="font-semibold text-emerald-400">Feasible</span>
+              </>
+            ) : (
+              <>
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                <span className="font-semibold text-amber-400">Violated</span>
+              </>
+            )}
+          </span>
+
+          <span className={isDark ? "text-white/[0.12]" : "text-slate-300"}>|</span>
+
+          <span className={isDark ? "text-zinc-400" : "text-slate-600"}>
+            <strong className={isDark ? "text-zinc-100" : "text-slate-900"}>{activeSelected.size}</strong>
+            <span> / {decisionItems.length} selected</span>
+          </span>
         </div>
 
-        <div
-          className={`rounded-xl border p-3 ${
-            isDark ? "bg-[#0C0D11] border-white/[0.08]" : "bg-white border-slate-200"
-          }`}
-        >
-          <div className={`text-[10px] uppercase tracking-wider ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
-            {hasClassical ? "Quantum vs Classical" : "Solver Mode"}
-          </div>
-          <div className={`text-sm font-bold mt-1 ${isDark ? "text-sky-300" : "text-indigo-700"}`}>
-            {hasClassical && execution.solverComparison?.decision_overlap_pct !== null && execution.solverComparison?.decision_overlap_pct !== undefined
-              ? `${execution.solverComparison.decision_overlap_pct.toFixed(0)}% Match`
-              : "D-Wave SA"}
-          </div>
-        </div>
+        <span className={`font-semibold ${isDark ? "text-sky-300" : "text-indigo-700"}`}>
+          {hasClassical &&
+          execution.solverComparison?.decision_overlap_pct !== null &&
+          execution.solverComparison?.decision_overlap_pct !== undefined
+            ? `${execution.solverComparison.decision_overlap_pct.toFixed(0)}% Match`
+            : "D-Wave SA"}
+        </span>
       </div>
 
       {/* ── MAIN VISUALIZER BODY ── */}
@@ -1412,170 +1492,509 @@ export function VisualPlanView({
           {renderGraphSvg()}
         </div>
       ) : (
-        /* ── PORTFOLIO / RESOURCE ALLOCATION VISUALIZER ── */
-        <div
-          className={`rounded-xl border p-4 space-y-3 ${
-            isDark ? "bg-[#0C0D11] border-white/[0.1]" : "bg-white border-slate-200 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className={`font-semibold text-xs ${isDark ? "text-zinc-200" : "text-slate-800"}`}>
-              Decision Variable Allocation & Objective Contribution
-            </span>
-            <span className={`text-[10px] ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
-              {activeSelected.size} selected
-            </span>
-          </div>
-          <div className="space-y-2">
-            {decisionItems.map((item, idx) => {
-              const selected =
-                effectiveViewMode === "classical" ? item.cSel : item.qSel;
-              const isGenericVar = /^[a-z]+_?\d+$/i.test(item.name);
-              const displayLabel =
-                isGenericVar && itemEntityNoun ? `${itemEntityNoun} ${idx}` : item.name;
-              const barPct =
-                item.coeff !== null
-                  ? Math.max(8, Math.round((Math.abs(item.coeff) / maxAbsCoeff) * 100))
-                  : 40;
-              return (
-                <div
-                  key={item.name}
-                  className={`rounded-lg border p-2.5 flex items-center justify-between gap-3 ${
-                    selected
-                      ? isDark
-                        ? "bg-sky-500/10 border-sky-400/35"
-                        : "bg-indigo-50/70 border-indigo-200"
-                      : isDark
-                      ? "bg-white/[0.02] border-white/[0.06] opacity-70"
-                      : "bg-slate-50 border-slate-200/70 opacity-75"
-                  }`}
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center space-x-2">
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          selected
-                            ? effectiveViewMode === "classical"
-                              ? "bg-violet-400"
-                              : "bg-sky-400"
-                            : isDark
-                            ? "bg-zinc-600"
-                            : "bg-slate-300"
+        /* ── REVAMPED 1D EXECUTIVE VISUALIZER: PACKING BAR + EFFICIENCY SCATTER + TWO-COLUMN DECISION BOARD ── */
+        (() => {
+          const primaryCap = (mathModel?.constraints || []).find(
+            (c) => c.op === "<=" && c.rightVal !== null && c.rightVal > 0
+          );
+          const capCoeffs = primaryCap ? parseObjectiveCoefficients(primaryCap.leftExpr) : {};
+          const capLimit = primaryCap?.rightVal ?? null;
+
+          const palette = [
+            "#38bdf8", "#818cf8", "#34d399", "#fbbf24",
+            "#f472b6", "#22d3ee", "#a78bfa", "#fb923c",
+            "#4ade80", "#60a5fa", "#c084fc", "#2dd4bf",
+          ];
+
+          const enriched = decisionItems.map((item, idx) => {
+            const selected = effectiveViewMode === "classical" ? item.cSel : item.qSel;
+            const isGenericVar = /^[a-z]+_?\d+$/i.test(item.name);
+            const displayLabel = isGenericVar && itemEntityNoun ? `${itemEntityNoun} ${idx}` : item.name;
+            const value = item.coeff !== null ? Math.abs(item.coeff) : 0;
+            const cost = capCoeffs[item.name] !== undefined ? Math.abs(capCoeffs[item.name]) : null;
+            const roi = cost !== null && cost > 0 ? value / cost : null;
+            return {
+              ...item,
+              idx,
+              selected,
+              displayLabel,
+              value,
+              cost,
+              roi,
+              color: palette[idx % palette.length],
+            };
+          });
+
+          const selectedItems = enriched
+            .filter((x) => x.selected)
+            .sort((a, b) => (b.roi ?? b.value) - (a.roi ?? a.value));
+          const excludedItems = enriched
+            .filter((x) => !x.selected)
+            .sort((a, b) => (b.roi ?? b.value) - (a.roi ?? a.value));
+
+          const hasCostAxis = enriched.some((x) => x.cost !== null && x.cost > 0);
+          const totalSelectedValue = selectedItems.reduce((acc, x) => acc + x.value, 0);
+          const totalSelectedCost = selectedItems.reduce((acc, x) => acc + (x.cost ?? 0), 0);
+          const packingDenom =
+            hasCostAxis && capLimit !== null && capLimit > 0
+              ? Math.max(capLimit, totalSelectedCost)
+              : Math.max(1, totalSelectedValue);
+          const headroom =
+            hasCostAxis && capLimit !== null ? Math.max(0, round2(capLimit - totalSelectedCost)) : 0;
+          const utilPct =
+            hasCostAxis && capLimit !== null && capLimit > 0
+              ? Math.round((totalSelectedCost / capLimit) * 100)
+              : 100;
+
+          const hoveredObj = hovered1DName
+            ? enriched.find((x) => x.name === hovered1DName) || null
+            : null;
+
+          // Scatter plot geometry
+          const svgW = 540;
+          const svgH = 220;
+          const padL = 48;
+          const padR = 24;
+          const padT = 18;
+          const padB = 34;
+          const plotW = svgW - padL - padR;
+          const plotH = svgH - padT - padB;
+          const maxCost = Math.max(1, ...enriched.map((x) => x.cost ?? 0)) * 1.12;
+          const maxVal = Math.max(1, ...enriched.map((x) => x.value)) * 1.12;
+
+          return (
+            <div className="space-y-4">
+              {/* ── BLOCK 1: STACKED CAPACITY / BUDGET PACKING BAR ── */}
+              <div
+                className={`rounded-xl border p-4 space-y-3 ${
+                  isDark ? "bg-[#0C0D11] border-white/[0.1]" : "bg-white border-slate-200 shadow-xs"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className={`font-semibold text-xs ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                      {hasCostAxis && capLimit !== null
+                        ? `Capacity Packing · ${primaryCap?.name || "Primary Cap"}`
+                        : "Selected Portfolio Value Share"}
+                    </div>
+                    <div className={`text-[10.5px] ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                      {hasCostAxis && capLimit !== null
+                        ? `${round2(totalSelectedCost)} / ${capLimit} used (${utilPct}%) · ${headroom} headroom remaining`
+                        : `${selectedItems.length} selected items contributing ${round2(totalSelectedValue)} total value`}
+                    </div>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <span
+                      className={`text-[10.5px] px-2 py-0.5 rounded-full border font-semibold ${
+                        isDark
+                          ? "bg-sky-500/10 border-sky-400/30 text-sky-300"
+                          : "bg-indigo-50 border-indigo-200 text-indigo-700"
+                      }`}
+                    >
+                      Total Value: {round2(totalSelectedValue)}
+                    </span>
+                    {hasCostAxis && (
+                      <div
+                        className={`inline-flex p-0.5 rounded-lg border ${
+                          isDark ? "bg-black/40 border-white/[0.1]" : "bg-slate-100 border-slate-200"
                         }`}
-                      />
-                      <span className={`font-semibold truncate ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
-                        {displayLabel}
-                      </span>
-                      {isGenericVar && itemEntityNoun && (
-                        <span className={`text-[10px] ${isDark ? "text-zinc-500" : "text-slate-400"}`}>
-                          ({item.name})
-                        </span>
-                      )}
-                      {effectiveViewMode === "diff" && item.qSel !== item.cSel && (
-                        <span
-                          className={`text-[9px] px-1.5 py-0.5 rounded border ${
-                            item.qSel
-                              ? "bg-sky-500/20 text-sky-300 border-sky-400/40"
-                              : "bg-violet-500/20 text-violet-300 border-violet-400/40"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setOneDSubView("board")}
+                          className={`px-2 py-0.5 rounded text-[10.5px] cursor-pointer ${
+                            oneDSubView === "board"
+                              ? isDark ? "bg-white/[0.12] text-white" : "bg-white text-slate-900 shadow-xs"
+                              : isDark ? "text-zinc-400" : "text-slate-600"
                           }`}
                         >
-                          {item.qSel ? "Quantum Only" : "Classical Only"}
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      className={`w-full h-1.5 rounded-full overflow-hidden ${
-                        isDark ? "bg-white/[0.06]" : "bg-slate-200"
-                      }`}
-                    >
-                      <div
-                        style={{ width: `${barPct}%` }}
-                        className={`h-full rounded-full ${
-                          selected
-                            ? effectiveViewMode === "classical"
-                              ? "bg-violet-400"
-                              : "bg-sky-400"
-                            : isDark
-                            ? "bg-zinc-700"
-                            : "bg-slate-300"
-                        }`}
-                      />
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className={`text-xs font-bold ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
-                      {item.coeff !== null ? `${item.coeff}` : selected ? "1" : "0"}
-                    </div>
-                    <div className={`text-[10px] ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
-                      {selected ? "Selected" : "Excluded"}
-                    </div>
+                          Decision Board
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOneDSubView("scatter")}
+                          className={`px-2 py-0.5 rounded text-[10.5px] cursor-pointer ${
+                            oneDSubView === "scatter"
+                              ? isDark ? "bg-white/[0.12] text-white" : "bg-white text-slate-900 shadow-xs"
+                              : isDark ? "text-zinc-400" : "text-slate-600"
+                          }`}
+                        >
+                          Efficiency Scatter
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
-      {/* ── CONSTRAINT & RESOURCE UTILIZATION GAUGES ── */}
-      {feasibilityResults.length > 0 && (
-        <div
-          className={`rounded-xl border p-4 space-y-3 ${
-            isDark ? "bg-[#0C0D11] border-white/[0.1]" : "bg-white border-slate-200 shadow-xs"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className={`font-semibold text-xs ${isDark ? "text-zinc-200" : "text-slate-800"}`}>
-              Constraint Utilization & Slack Audit
-            </span>
-            <span className={`text-[10px] ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
-              {feasibilityResults.filter((f) => f.satisfied).length}/{feasibilityResults.length} satisfied
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {feasibilityResults.slice(0, 12).map((f, idx) => {
-              const lhs = f.computedLhs ?? 0;
-              const rhs = f.rhs ?? 1;
-              const ratio = rhs !== 0 ? Math.min(100, Math.max(0, Math.round((lhs / rhs) * 100))) : 100;
-              const ok = f.satisfied !== false;
-              return (
+                {/* Proportional Stacked Bar */}
                 <div
-                  key={`${f.name}-${idx}`}
-                  className={`rounded-lg border p-2.5 space-y-1.5 ${
-                    ok
-                      ? isDark ? "bg-white/[0.02] border-white/[0.07]" : "bg-slate-50 border-slate-200"
-                      : isDark ? "bg-rose-500/10 border-rose-500/35" : "bg-rose-50 border-rose-200"
+                  className={`w-full h-9 rounded-lg overflow-hidden flex border ${
+                    isDark ? "bg-white/[0.04] border-white/[0.1]" : "bg-slate-100 border-slate-200"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className={`font-semibold truncate ${isDark ? "text-zinc-200" : "text-slate-800"}`}>
-                      {f.name}
-                    </span>
-                    <span
-                      className={`shrink-0 font-semibold ${
-                        ok
-                          ? isDark ? "text-emerald-300" : "text-emerald-700"
-                          : isDark ? "text-rose-300" : "text-rose-700"
+                  {selectedItems.map((item) => {
+                    const weight = hasCostAxis ? (item.cost ?? 0) : item.value;
+                    const widthPct = Math.max(2.5, (weight / packingDenom) * 100);
+                    const isHov = hovered1DName === item.name;
+                    return (
+                      <div
+                        key={`pack-${item.name}`}
+                        style={{
+                          width: `${widthPct}%`,
+                          backgroundColor: item.color,
+                          opacity: hovered1DName && !isHov ? 0.45 : 0.92,
+                          transition: "opacity 120ms ease",
+                        }}
+                        onMouseEnter={() => setHovered1DName(item.name)}
+                        onMouseLeave={() => setHovered1DName((p) => (p === item.name ? null : p))}
+                        className="h-full flex items-center justify-center px-1 border-r border-black/25 cursor-pointer overflow-hidden"
+                      >
+                        {widthPct >= 7 && (
+                          <span className="text-[10px] font-bold text-slate-950 truncate">
+                            {item.displayLabel.replace(/^[A-Za-z]+\s+/, "#")}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {hasCostAxis && capLimit !== null && headroom > 0 && (
+                    <div
+                      style={{ width: `${(headroom / packingDenom) * 100}%` }}
+                      className={`h-full flex items-center justify-center text-[9.5px] ${
+                        isDark ? "text-zinc-500" : "text-slate-400"
                       }`}
                     >
-                      {lhs} {f.op} {f.rhs ?? "?"} {ok ? "✓" : "✗"}
-                    </span>
-                  </div>
-                  <div
-                    className={`w-full h-1.5 rounded-full overflow-hidden ${
-                      isDark ? "bg-white/[0.08]" : "bg-slate-200"
-                    }`}
-                  >
+                      {headroom > capLimit * 0.08 ? `+${headroom}` : ""}
+                    </div>
+                  )}
+                </div>
+
+                {/* Instant 0ms Hover Inspector */}
+                <div className="min-h-[26px] flex items-center justify-center">
+                  {hoveredObj ? (
                     <div
-                      style={{ width: `${ratio}%` }}
-                      className={`h-full rounded-full ${ok ? "bg-emerald-400" : "bg-rose-400"}`}
-                    />
+                      className={`inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-lg border text-[11px] ${
+                        isDark
+                          ? "bg-white/[0.05] border-white/[0.15] text-zinc-100"
+                          : "bg-slate-50 border-slate-300 text-slate-800"
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: hoveredObj.color }} />
+                      <span className="font-semibold">{hoveredObj.displayLabel}</span>
+                      <span className={isDark ? "text-zinc-500" : "text-slate-400"}>({hoveredObj.name})</span>
+                      <span>·</span>
+                      <span>
+                        Value: <strong className="text-sky-400">{hoveredObj.value}</strong>
+                      </span>
+                      {hoveredObj.cost !== null && (
+                        <>
+                          <span>·</span>
+                          <span>
+                            Cost: <strong>{hoveredObj.cost}</strong>
+                          </span>
+                        </>
+                      )}
+                      {hoveredObj.roi !== null && (
+                        <>
+                          <span>·</span>
+                          <span>
+                            Efficiency: <strong className="text-emerald-400">{hoveredObj.roi.toFixed(2)}×</strong>
+                          </span>
+                        </>
+                      )}
+                      <span>·</span>
+                      <span className={hoveredObj.selected ? "text-emerald-400 font-semibold" : "text-zinc-400"}>
+                        {hoveredObj.selected ? "Selected ✓" : "Excluded"}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className={`text-[10.5px] ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                      Hover any colored block or scatter point for instant Cost, Value &amp; ROI details.
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* ── BLOCK 2: VALUE VS. COST EFFICIENCY SCATTER PLOT (1-click toggle) ── */}
+              {hasCostAxis && oneDSubView === "scatter" && (
+                <div
+                  className={`rounded-xl border p-4 space-y-2 ${
+                    isDark ? "bg-[#0C0D11] border-white/[0.1]" : "bg-white border-slate-200 shadow-xs"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className={`font-semibold text-xs ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                        Value vs. Resource Cost Efficiency Frontier
+                      </div>
+                      <div className={`text-[10.5px] ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                        Top-left items deliver highest return per unit of capacity consumed
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-3 text-[10.5px]">
+                      <span className="inline-flex items-center space-x-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
+                        <span className={isDark ? "text-zinc-300" : "text-slate-700"}>Selected</span>
+                      </span>
+                      <span className="inline-flex items-center space-x-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full border-2 border-zinc-500" />
+                        <span className={isDark ? "text-zinc-400" : "text-slate-500"}>Excluded</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="w-full overflow-x-auto">
+                    <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full max-w-2xl mx-auto h-auto select-none">
+                      {/* Gridlines */}
+                      {[0.25, 0.5, 0.75, 1].map((frac) => {
+                        const y = padT + plotH * (1 - frac);
+                        const x = padL + plotW * frac;
+                        return (
+                          <g key={frac}>
+                            <line
+                              x1={padL}
+                              y1={y}
+                              x2={padL + plotW}
+                              y2={y}
+                              stroke={isDark ? "rgba(255,255,255,0.06)" : "#E2E8F0"}
+                              strokeDasharray="3 3"
+                            />
+                            <text
+                              x={padL - 8}
+                              y={y}
+                              textAnchor="end"
+                              dominantBaseline="central"
+                              fontSize="9"
+                              fontFamily="monospace"
+                              fill={isDark ? "#71717A" : "#64748B"}
+                            >
+                              {Math.round(maxVal * frac)}
+                            </text>
+                            <line
+                              x1={x}
+                              y1={padT}
+                              x2={x}
+                              y2={padT + plotH}
+                              stroke={isDark ? "rgba(255,255,255,0.06)" : "#E2E8F0"}
+                              strokeDasharray="3 3"
+                            />
+                            <text
+                              x={x}
+                              y={padT + plotH + 14}
+                              textAnchor="middle"
+                              fontSize="9"
+                              fontFamily="monospace"
+                              fill={isDark ? "#71717A" : "#64748B"}
+                            >
+                              {Math.round(maxCost * frac)}
+                            </text>
+                          </g>
+                        );
+                      })}
+
+                      {/* Axes */}
+                      <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke={isDark ? "rgba(255,255,255,0.2)" : "#94A3B8"} />
+                      <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke={isDark ? "rgba(255,255,255,0.2)" : "#94A3B8"} />
+                      <text x={padL + plotW / 2} y={svgH - 4} textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill={isDark ? "#A1A1AA" : "#475569"}>
+                        Resource Cost ({primaryCap?.name || "Cap"}) →
+                      </text>
+                      <text
+                        x={12}
+                        y={padT + plotH / 2}
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fontFamily="monospace"
+                        fill={isDark ? "#A1A1AA" : "#475569"}
+                        transform={`rotate(-90 12 ${padT + plotH / 2})`}
+                      >
+                        Value ↑
+                      </text>
+
+                      {/* Data points */}
+                      {enriched.map((item) => {
+                        const cx = padL + ((item.cost ?? 0) / maxCost) * plotW;
+                        const cy = padT + plotH - (item.value / maxVal) * plotH;
+                        const isHov = hovered1DName === item.name;
+                        const fill = item.selected
+                          ? effectiveViewMode === "diff"
+                            ? item.qSel && item.cSel
+                              ? "#34d399"
+                              : item.qSel
+                              ? "#38bdf8"
+                              : "#a78bfa"
+                            : item.color
+                          : isDark
+                          ? "#0C0D11"
+                          : "#FFFFFF";
+                        const stroke = item.selected
+                          ? fill
+                          : isDark
+                          ? "#71717A"
+                          : "#94A3B8";
+                        return (
+                          <g
+                            key={`dot-${item.name}`}
+                            className="cursor-pointer"
+                            onMouseEnter={() => setHovered1DName(item.name)}
+                            onMouseLeave={() => setHovered1DName((p) => (p === item.name ? null : p))}
+                          >
+                            {item.selected && (
+                              <circle cx={cx} cy={cy} r={isHov ? 13 : 9} fill={fill} fillOpacity={0.18} />
+                            )}
+                            <circle
+                              cx={cx}
+                              cy={cy}
+                              r={isHov ? 7 : item.selected ? 5.5 : 4.5}
+                              fill={fill}
+                              stroke={stroke}
+                              strokeWidth={item.selected ? 1.5 : 1.8}
+                            />
+                            <text
+                              x={cx}
+                              y={cy - 9}
+                              textAnchor="middle"
+                              fontSize="9"
+                              fontFamily="monospace"
+                              fontWeight={item.selected ? "700" : "500"}
+                              fill={item.selected ? (isDark ? "#E4E4E7" : "#0F172A") : isDark ? "#71717A" : "#64748B"}
+                            >
+                              {item.displayLabel.replace(/^[A-Za-z]+\s+/, "#")}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </svg>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+              )}
+
+              {/* ── BLOCK 3: TWO-COLUMN EXECUTIVE DECISION BOARD (SELECTED VS. EXCLUDED) ── */}
+              {(!hasCostAxis || oneDSubView === "board") && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Left Column: Selected Plan */}
+                <div
+                  className={`rounded-xl border p-3.5 space-y-2.5 ${
+                    isDark
+                      ? "bg-[#0C0D11] border-sky-400/25"
+                      : "bg-white border-indigo-200 shadow-xs"
+                  }`}
+                >
+                  <div className="flex items-center justify-between pb-1.5 border-b border-white/[0.07]">
+                    <span className="inline-flex items-center space-x-1.5 font-semibold text-xs text-sky-400">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Selected Plan ({selectedItems.length})</span>
+                    </span>
+                    <span className={`text-[10.5px] font-semibold ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
+                      Sum: {round2(totalSelectedValue)}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {selectedItems.map((item) => (
+                      <div
+                        key={`sel-${item.name}`}
+                        onMouseEnter={() => setHovered1DName(item.name)}
+                        onMouseLeave={() => setHovered1DName((p) => (p === item.name ? null : p))}
+                        className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          hovered1DName === item.name
+                            ? isDark
+                              ? "bg-sky-500/20 border-sky-400/60"
+                              : "bg-indigo-100/80 border-indigo-400"
+                            : isDark
+                            ? "bg-sky-500/[0.07] border-sky-400/25"
+                            : "bg-indigo-50/60 border-indigo-200/80"
+                        }`}
+                      >
+                        <div className="flex items-center space-x-2 min-w-0">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                          <span className={`font-semibold truncate ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                            {item.displayLabel}
+                          </span>
+                          {effectiveViewMode === "diff" && item.qSel !== item.cSel && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40">
+                              {item.qSel ? "Q Only" : "C Only"}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center space-x-2 shrink-0 text-[11px]">
+                          {item.cost !== null && (
+                            <span className={isDark ? "text-zinc-400" : "text-slate-500"}>
+                              Cost {item.cost}
+                            </span>
+                          )}
+                          <span className={`font-bold ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                            Val {item.value}
+                          </span>
+                          {item.roi !== null && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">
+                              {item.roi.toFixed(1)}×
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Right Column: Not Selected */}
+                <div
+                  className={`rounded-xl border p-3.5 space-y-2.5 ${
+                    isDark ? "bg-[#0C0D11] border-white/[0.08]" : "bg-slate-50/70 border-slate-200"
+                  }`}
+                >
+                  <div className="flex items-center justify-between pb-1.5 border-b border-white/[0.07]">
+                    <span className={`font-semibold text-xs ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
+                      Not Selected ({excludedItems.length})
+                    </span>
+                    <span className={`text-[10.5px] ${isDark ? "text-zinc-500" : "text-slate-400"}`}>
+                      Skipped by solver
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {excludedItems.map((item) => (
+                      <div
+                        key={`exc-${item.name}`}
+                        onMouseEnter={() => setHovered1DName(item.name)}
+                        onMouseLeave={() => setHovered1DName((p) => (p === item.name ? null : p))}
+                        className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          hovered1DName === item.name
+                            ? isDark
+                              ? "bg-white/[0.07] border-white/[0.2]"
+                              : "bg-slate-200/70 border-slate-300"
+                            : isDark
+                            ? "bg-white/[0.02] border-white/[0.06] opacity-75"
+                            : "bg-white border-slate-200/80 opacity-80"
+                        }`}
+                      >
+                        <div className="flex items-center space-x-2 min-w-0">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${isDark ? "bg-zinc-600" : "bg-slate-300"}`} />
+                          <span className={`truncate ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
+                            {item.displayLabel}
+                          </span>
+                        </div>
+                        <div className="flex items-center space-x-2 shrink-0 text-[11px]">
+                          {item.cost !== null && (
+                            <span className={isDark ? "text-zinc-500" : "text-slate-500"}>
+                              Cost {item.cost}
+                            </span>
+                          )}
+                          <span className={isDark ? "text-zinc-400" : "text-slate-600"}>
+                            Val {item.value}
+                          </span>
+                          {item.roi !== null && (
+                            <span className={`text-[10px] ${isDark ? "text-zinc-500" : "text-slate-400"}`}>
+                              {item.roi.toFixed(1)}×
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              )}
+            </div>
+          );
+        })()
       )}
     </div>
   );

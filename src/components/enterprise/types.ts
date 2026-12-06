@@ -150,6 +150,8 @@ export interface EnterpriseChatMessage {
     status: "pending" | "running" | "done" | "failed";
     message?: string;
     details?: string;
+    startedAt?: number;
+    durationMs?: number;
   }>;
   executionResult?: {
     feasible: boolean | null;
@@ -171,7 +173,7 @@ export interface EnterpriseChatMessage {
   isStreaming?: boolean;
 }
 
-export type SurfaceMode = "copilot" | "workbench" | "library";
+export type SurfaceMode = "copilot" | "workbench" | "library" | "deploy";
 
 /** Reference back to the Verified Industry Problem Library entry a project was opened from. */
 export interface LibraryReference {

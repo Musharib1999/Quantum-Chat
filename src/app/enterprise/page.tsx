@@ -120,6 +120,8 @@ function loadSavedState(): {
             ? "workbench"
             : parsed.surfaceMode === "library"
             ? "library"
+            : parsed.surfaceMode === "deploy"
+            ? "deploy"
             : "copilot",
       };
     }
@@ -707,11 +709,13 @@ export default function EnterpriseStudioPage() {
           ? {
               id: "nlp",
               agent: "UnderstandingAgent",
-              title: "Understanding agent (cached)",
+              title: "Problem Parsing (cached)",
               status: "done",
               message: "Reused verified formulation",
+              startedAt: Date.now(),
+              durationMs: 0,
             }
-          : { id: "nlp", agent: "UnderstandingAgent", title: "Understanding agent", status: "running" },
+          : { id: "nlp", agent: "UnderstandingAgent", title: "Parsing problem...", status: "running", startedAt: Date.now() },
       ],
     };
 
@@ -760,6 +764,8 @@ export default function EnterpriseStudioPage() {
 
     setIsStreaming(true);
     let completedSuccessfully = false;
+    const pipelineStartedAt = Date.now();
+    let lastStepFinishedAt = pipelineStartedAt;
 
     try {
       const hasExplicitPenalty = typeof penaltyOverride === "number" && Number.isFinite(penaltyOverride) && penaltyOverride > 0;
@@ -891,6 +897,22 @@ export default function EnterpriseStudioPage() {
 
             // Normal intermediate step event
             const stepId = stepName || data.agent || "step";
+            const eventTs = Date.now();
+            const nextStatus =
+              data.status === "done"
+                ? ("done" as const)
+                : data.status === "failed"
+                ? ("failed" as const)
+                : ("running" as const);
+            const measuredDurationMs =
+              nextStatus === "done" || nextStatus === "failed"
+                ? Math.max(0, eventTs - lastStepFinishedAt)
+                : undefined;
+            if (nextStatus === "done" || nextStatus === "failed") {
+              lastStepFinishedAt = eventTs;
+            }
+            const stepStartTs = nextStatus === "running" ? eventTs : lastStepFinishedAt;
+
             setProjects((prev) =>
               prev.map((proj) => {
                 if (proj.id !== activeProjectId) return proj;
@@ -898,22 +920,25 @@ export default function EnterpriseStudioPage() {
                   if (msg.id !== botMsgId) return msg;
                   const existingSteps = msg.pipelineSteps ? [...msg.pipelineSteps] : [];
                   const stepIdx = existingSteps.findIndex((s) => s.id === stepId || s.agent === data.agent);
+                  const prevStep = stepIdx >= 0 ? existingSteps[stepIdx] : undefined;
+
+                  const durationMs =
+                    nextStatus === "done" || nextStatus === "failed"
+                      ? prevStep?.durationMs ?? measuredDurationMs
+                      : undefined;
 
                   const updatedStep = {
                     id: stepId,
                     agent: data.agent || "Agent",
                     title:
                       stepId === "nlp" && data.cached
-                        ? "Understanding agent (cached)"
-                        : data.title || (data.agent ? data.agent.replace("Agent", " agent") : "Pipeline step"),
-                    status:
-                      data.status === "done"
-                        ? ("done" as const)
-                        : data.status === "failed"
-                        ? ("failed" as const)
-                        : ("running" as const),
+                        ? "Problem Parsing (cached)"
+                        : data.title || (data.agent ? data.agent.replace("Agent", "") : "Pipeline step"),
+                    status: nextStatus,
                     message: data.message,
                     details: data.details,
+                    startedAt: prevStep?.startedAt ?? stepStartTs,
+                    durationMs,
                   };
 
                   if (stepIdx >= 0) {
@@ -1409,16 +1434,34 @@ export default function EnterpriseStudioPage() {
                 )
               : proj.messages;
 
+          const nextWorkspace = {
+            ...prev,
+            terminal: [...prev.terminal, ...logLines],
+            feasibility: evaluatedFeasibility,
+            execution: nextExecution,
+          };
+
+          const execRun = runFromWorkspace({
+            id: `exec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            runNumber: proj.runs.length + 1,
+            title: proj.title,
+            workspace: nextWorkspace,
+            runtimeMs:
+              solverComparison.quantum.solve_time_ms ??
+              solverComparison.classical.solve_time_ms ??
+              null,
+            changesSummary:
+              solverComparison.verdict_badge ||
+              `Executed solvers (λ = ${prev.penaltyLambda})`,
+          });
+
           return {
             ...proj,
             updatedAt: Date.now(),
             messages: nextMessages,
-            workspace: {
-              ...prev,
-              terminal: [...prev.terminal, ...logLines],
-              feasibility: evaluatedFeasibility,
-              execution: nextExecution,
-            },
+            runs: [execRun, ...proj.runs],
+            activeRunId: execRun.id,
+            workspace: nextWorkspace,
           };
         })
       );
@@ -1641,6 +1684,52 @@ export default function EnterpriseStudioPage() {
             />
           </div>
         </div>
+
+        {/* ── SURFACE 4: Deploy (Coming Soon — promoted from Workbench tabs) ── */}
+        {surfaceMode === "deploy" && (
+          <div
+            style={{
+              width: "100%",
+              minWidth: "100%",
+              maxWidth: "100%",
+              flexBasis: "100%",
+              flexGrow: 0,
+              flexShrink: 0,
+              backgroundColor: isDark ? "#090A0F" : "#FFFFFF",
+            }}
+            className="h-full flex flex-col items-center justify-center p-6 sm:p-10 font-mono"
+          >
+            <div
+              style={{
+                backgroundColor: isDark ? "#0E1016" : "#F8FAFC",
+              }}
+              className={`w-full max-w-md p-8 sm:p-10 rounded-2xl border flex flex-col items-center text-center space-y-4 ${
+                isDark ? "border-white/[0.1]" : "border-slate-200 shadow-xs"
+              }`}
+            >
+              <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20">
+                Coming soon
+              </span>
+              <h2 className={`text-base font-semibold font-sans ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                Deploy Optimization Pipelines
+              </h2>
+              <p className={`text-xs leading-relaxed ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
+                Feature coming soon, stay tuned. Meanwhile, use <strong>Workbench → Visual → Export Brief (PDF)</strong> or <strong>Code</strong> to share and run your models.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSurfaceMode("workbench")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  isDark
+                    ? "bg-white/[0.08] hover:bg-white/[0.14] border-white/[0.16] text-zinc-100"
+                    : "bg-slate-900 hover:bg-slate-800 border-slate-900 text-white"
+                }`}
+              >
+                Back to Workbench
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* ── SURFACE 3: Verified Industry Problem Library (lazy-mounted on first visit, then kept alive) ── */}
         {(mountedSurfaces.library || surfaceMode === "library") && (

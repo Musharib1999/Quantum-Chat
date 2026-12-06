@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
                       sendEvent({
                         step: 'nlp',
                         agent: 'UnderstandingAgent',
-                        title: 'Understanding Agent',
+                        title: 'Parsing problem...',
                         status: 'running',
                         message: 'Extracting discrete variables, domains, and objective sense...',
                       });
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
                       sendEvent({
                         step: 'nlp',
                         agent: 'UnderstandingAgent',
-                        title: 'Understanding Agent',
+                        title: 'Problem Parsing',
                         status: 'done',
                         message: `Extracted ${parsedVariables.length} variables and ${parsedConstraints.length} constraints.`,
                         details: `Objective: ${parsedObjective?.sense} ${parsedObjective?.expression}`,
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
                       sendEvent({
                         step: 'reasoner',
                         agent: 'ConstraintVerificationAgent',
-                        title: 'Constraint Verification Agent',
+                        title: 'Checking feasibility...',
                         status: 'running',
                         message: 'Analyzing constraint feasibility and slack variable decomposition bounds...',
                       });
@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
                       sendEvent({
                         step: 'reasoner',
                         agent: 'ConstraintVerificationAgent',
-                        title: 'Constraint Verification Agent',
+                        title: 'Feasibility Check',
                         status: 'done',
                         message: `Feasibility bounds verified for ${parsedConstraints.length} constraints.`,
                       });
@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
                       sendEvent({
                         step: 'suggestor',
                         agent: 'SolverStrategyAgent',
-                        title: 'Solver Strategy Decider',
+                        title: 'Solver Selection',
                         status: 'done',
                         message: 'Routing to D-Wave Advantage BQM via Verma-Lewis Compiler.',
                         suggested_solver: 'D-Wave BQM',
@@ -157,7 +157,7 @@ export async function POST(req: NextRequest) {
                       sendEvent({
                         step: 'solver',
                         agent: 'HamiltonianCompiler',
-                        title: 'QUBO Hamiltonian Compiler',
+                        title: 'Compiling QUBO...',
                         status: 'running',
                         message: data.message || 'Synthesizing penalty Hamiltonian and Q-matrix couplers...',
                       });
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
                       sendEvent({
                         step: 'solver',
                         agent: 'HamiltonianCompiler',
-                        title: 'QUBO Hamiltonian Compiler',
+                        title: 'QUBO Compilation',
                         status: 'done',
                         message: `Q-matrix compiled: ${data.q_size}x${data.q_size} variables (${data.q_nnz} couplers).`,
                         details: `Stiffness: lambda = ${data.penalty_weight} (${data.penalty_label})`,
@@ -179,18 +179,18 @@ export async function POST(req: NextRequest) {
                       sendEvent({
                         step: 'simulator',
                         agent: 'DWaveSimulator',
-                        title: 'D-Wave Annealing Sampler',
+                        title: 'Running annealing...',
                         status: 'running',
-                        message: data.message || 'Executing quantum annealing simulation...',
+                        message: data.message || 'Executing simulated annealing sampling...',
                       });
                     } else if (data.status === 'done') {
                       simulatorData = data;
                       sendEvent({
                         step: 'simulator',
                         agent: 'DWaveSimulator',
-                        title: 'D-Wave Annealing Sampler',
+                        title: 'Annealing Solve',
                         status: 'done',
-                        message: `Simulation converged: Energy = ${typeof data.energy === 'number' ? data.energy.toFixed(4) : data.energy}, Feasible = ${data.feasible ? 'YES' : 'NO'}.`,
+                        message: `Annealing complete: Energy = ${typeof data.energy === 'number' ? data.energy.toFixed(4) : data.energy}, Feasible = ${data.feasible ? 'YES' : 'NO'}.`,
                       });
                     }
                   } else if (step === 'output') {
@@ -198,9 +198,9 @@ export async function POST(req: NextRequest) {
                     sendEvent({
                       step: 'explanation',
                       agent: 'ExplanationAgent',
-                      title: 'Business & Telemetry Explanation',
+                      title: 'Executive Summary',
                       status: 'done',
-                      message: 'Solution verified and business interpretation synthesized.',
+                      message: 'Solution verified and executive summary prepared.',
                       value: data.output_text,
                     });
                   } else if (step === 'error') {
@@ -327,20 +327,20 @@ export async function POST(req: NextRequest) {
                   data.agent = 'SupervisorAgent';
                 }
 
-                // Map human-readable agent names for each pipeline step
-                const STEP_META: Record<string, { agent: string; title: string }> = {
-                  nlp: { agent: 'UnderstandingAgent', title: 'Understanding Agent' },
-                  reasoner: { agent: 'ConstraintVerificationAgent', title: 'Constraint Verification Agent' },
-                  suggestor: { agent: 'SolverStrategyAgent', title: 'Solver Strategy Decider' },
-                  solver: { agent: 'HamiltonianCompiler', title: 'QUBO Hamiltonian Compiler' },
-                  simulator: { agent: 'DWaveSimulator', title: 'D-Wave Annealing Sampler' },
-                  verifier: { agent: 'VerificationAgent', title: 'Mathematical Verifier' },
-                  explanation: { agent: 'ExplanationAgent', title: 'Business Translation Agent' },
+                // Map clean, accurate user-facing stage names (sentence-case verb while running, noun when done)
+                const STEP_META: Record<string, { agent: string; title: string; runningTitle: string }> = {
+                  nlp: { agent: 'UnderstandingAgent', title: 'Problem Parsing', runningTitle: 'Parsing problem...' },
+                  reasoner: { agent: 'ConstraintVerificationAgent', title: 'Feasibility Check', runningTitle: 'Checking feasibility...' },
+                  suggestor: { agent: 'SolverStrategyAgent', title: 'Solver Selection', runningTitle: 'Selecting solver...' },
+                  solver: { agent: 'HamiltonianCompiler', title: 'QUBO Compilation', runningTitle: 'Compiling QUBO...' },
+                  simulator: { agent: 'DWaveSimulator', title: 'Annealing Solve', runningTitle: 'Running annealing...' },
+                  verifier: { agent: 'VerificationAgent', title: 'Solution Verification', runningTitle: 'Verifying solution...' },
+                  explanation: { agent: 'ExplanationAgent', title: 'Executive Summary', runningTitle: 'Writing summary...' },
                 };
 
                 if (data.step && STEP_META[data.step]) {
                   if (!data.agent) data.agent = STEP_META[data.step].agent;
-                  if (!data.title) data.title = STEP_META[data.step].title;
+                  data.title = data.status === 'running' ? STEP_META[data.step].runningTitle : STEP_META[data.step].title;
                 }
 
                 sendEvent(data);

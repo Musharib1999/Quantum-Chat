@@ -697,44 +697,26 @@ export function EnterpriseProblemLibrary({ isDark, isDemo = false, onOpenProblem
             style={{ backgroundColor: isDark ? "#0B0C10" : "#FFFFFF" }}
             className={`relative z-10 w-full max-w-lg h-full border-l flex flex-col shadow-2xl ${border}`}
           >
-            {/* Sticky Header */}
-            <div className={`px-5 py-4 border-b flex items-start justify-between gap-4 shrink-0 ${border}`}>
-              <div className="min-w-0 space-y-1">
-                <div className={`text-[11px] font-mono ${textFaint}`}>
+            {/* Sticky Header — Full-Width Title, Un-squeezed */}
+            <div className={`px-5 py-4 border-b space-y-1.5 shrink-0 ${border}`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className={`text-[11px] font-mono truncate ${textFaint}`}>
                   {activeDrawerItem.industry} · {activeDrawerItem.problemType}
                 </div>
-                <h2 className={`text-base font-semibold font-sans leading-snug ${textMain}`}>
-                  {activeDrawerItem.title}
-                </h2>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleOpen(activeDrawerItem.slug)}
-                  disabled={isDemo || loadingSlug === activeDrawerItem.slug}
-                  title={isDemo ? "Demo accounts cannot instantiate projects" : "Create a new project from this problem"}
-                  className={`px-3 py-1.5 rounded-md text-[11px] font-mono font-medium border transition-colors ${
-                    isDemo
-                      ? "border-white/[0.06] text-zinc-600 cursor-not-allowed"
-                      : isDark
-                      ? "bg-white/[0.10] hover:bg-white/[0.16] border-white/[0.18] text-zinc-100 cursor-pointer"
-                      : "bg-slate-900 hover:bg-slate-800 border-slate-900 text-white cursor-pointer"
-                  }`}
-                >
-                  {loadingSlug === activeDrawerItem.slug ? "Loading..." : "Instantiate Project"}
-                </button>
                 <button
                   type="button"
                   onClick={() => setExpanded(null)}
                   aria-label="Close details"
-                  className={`p-1.5 rounded-md border cursor-pointer transition-colors ${border} ${textMuted} ${
+                  className={`p-1.5 rounded-md border cursor-pointer transition-colors shrink-0 ${border} ${textMuted} ${
                     isDark ? "hover:bg-white/[0.06] hover:text-zinc-100" : "hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
+              <h2 className={`text-base font-semibold font-sans leading-snug ${textMain}`}>
+                {activeDrawerItem.title}
+              </h2>
             </div>
 
             {/* Scrollable Body — Clean Progressive Disclosure */}
@@ -744,11 +726,11 @@ export function EnterpriseProblemLibrary({ isDark, isDemo = false, onOpenProblem
                 {activeDrawerItem.description}
               </p>
 
-              {/* Single Clean Key–Value Table (No Nested Boxes, No Duplication) */}
+              {/* Single Clean Key–Value Table (Vertically Aligned Right-Edge Primary Values) */}
               <div className={`divide-y border-y text-[12px] font-mono ${border} ${isDark ? "divide-white/[0.06]" : "divide-slate-100"}`}>
                 <div className="py-2.5 flex items-center justify-between gap-4">
                   <span className={textFaint}>Solver Fit</span>
-                  <span className={`font-medium ${activeDrawerItem.benchmark ? verdictTextClass(activeDrawerItem.benchmark.verdict) : textMuted}`}>
+                  <span className={`font-medium text-right ${activeDrawerItem.benchmark ? verdictTextClass(activeDrawerItem.benchmark.verdict) : textMuted}`}>
                     {activeDrawerItem.benchmark
                       ? VERDICT_LABEL[activeDrawerItem.benchmark.verdict] || activeDrawerItem.benchmark.verdict
                       : "—"}
@@ -757,64 +739,70 @@ export function EnterpriseProblemLibrary({ isDark, isDemo = false, onOpenProblem
 
                 <div className="py-2.5 flex items-center justify-between gap-4">
                   <span className={textFaint}>Problem Size</span>
-                  <span className={textMain}>
-                    {SIZE_LABEL[activeDrawerItem.sizeTier]} ·{" "}
-                    {activeDrawerItem.benchmark
-                      ? `${activeDrawerItem.benchmark.quboVars} QUBO vars`
-                      : `~${activeDrawerItem.estimatedBinaryVars} vars`}
-                  </span>
+                  <div className="text-right">
+                    <div className={`font-medium ${textMain}`}>{SIZE_LABEL[activeDrawerItem.sizeTier]}</div>
+                    <div className={`text-[10.5px] ${textFaint}`}>
+                      {activeDrawerItem.benchmark
+                        ? `${activeDrawerItem.benchmark.quboVars} QUBO vars`
+                        : `~${activeDrawerItem.estimatedBinaryVars} vars`}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="py-2.5 flex items-center justify-between gap-4">
                   <span className={textFaint}>Best Known ({activeDrawerItem.objectiveSense})</span>
-                  <span className={`font-medium ${textMain}`}>{activeDrawerItem.bestKnown.value}</span>
+                  <span className={`font-semibold tabular-nums text-right ${textMain}`}>{activeDrawerItem.bestKnown.value}</span>
                 </div>
 
                 {activeDrawerItem.benchmark && (
                   <>
                     <div className="py-2.5 flex items-center justify-between gap-4">
                       <span className={textFaint}>OR-Tools CP-SAT</span>
-                      <span className={textMuted}>
-                        <strong className={textMain}>{activeDrawerItem.benchmark.classical.bestObjective ?? "—"}</strong>{" "}
-                        · {fmtMs(activeDrawerItem.benchmark.classical.solveTimeMs ?? activeDrawerItem.benchmark.classical.meanTimeMs)}
-                      </span>
+                      <div className="text-right tabular-nums">
+                        <div className={`font-semibold ${textMain}`}>
+                          {activeDrawerItem.benchmark.classical.bestObjective ?? "—"}
+                        </div>
+                        <div className={`text-[10.5px] ${textFaint}`}>
+                          {fmtMs(activeDrawerItem.benchmark.classical.solveTimeMs ?? activeDrawerItem.benchmark.classical.meanTimeMs)}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="py-2.5 flex items-center justify-between gap-4">
                       <span className={textFaint}>D-Wave SA (software)</span>
-                      <span className={textMuted}>
+                      <div className="text-right tabular-nums">
                         {activeDrawerItem.benchmark.qubo.exceedsLimit ? (
                           <span className={isDark ? "text-amber-400" : "text-amber-700"}>
                             &gt; {activeDrawerItem.benchmark.protocol.maxQuboVars}-var limit
                           </span>
                         ) : activeDrawerItem.benchmark.qubo.bestObjective === null ? (
-                          <span>0/{activeDrawerItem.benchmark.qubo.totalRuns} feasible</span>
+                          <span className={textMuted}>0/{activeDrawerItem.benchmark.qubo.totalRuns} feasible</span>
                         ) : (
-                          <span>
-                            <strong className={textMain}>
+                          <>
+                            <div className={`font-semibold ${textMain}`}>
                               {activeDrawerItem.benchmark.qubo.medianObjective ??
                                 activeDrawerItem.benchmark.qubo.bestObjective}
-                            </strong>{" "}
-                            (
-                            {(
-                              activeDrawerItem.benchmark.qubo.medianGapVsBestKnownPct ??
-                              activeDrawerItem.benchmark.qubo.gapVsBestKnownPct
-                            )?.toFixed(2)}
-                            % gap ·{" "}
-                            {fmtMs(
-                              activeDrawerItem.benchmark.qubo.solveTimeMs ?? activeDrawerItem.benchmark.qubo.meanTimeMs
-                            )}
-                            )
-                          </span>
+                            </div>
+                            <div className={`text-[10.5px] ${textFaint}`}>
+                              {(
+                                activeDrawerItem.benchmark.qubo.medianGapVsBestKnownPct ??
+                                activeDrawerItem.benchmark.qubo.gapVsBestKnownPct
+                              )?.toFixed(2)}
+                              % gap ·{" "}
+                              {fmtMs(
+                                activeDrawerItem.benchmark.qubo.solveTimeMs ?? activeDrawerItem.benchmark.qubo.meanTimeMs
+                              )}
+                            </div>
+                          </>
                         )}
-                      </span>
+                      </div>
                     </div>
                   </>
                 )}
               </div>
 
-              {/* Disclosure 1: Problem Statement & Raw Input Data (Collapsed by Default) */}
-              <details className={`group rounded-lg border ${border}`}>
+              {/* Disclosure 1: Problem Statement & Raw Input Data (Open by Default to eliminate dead space) */}
+              <details open className={`group rounded-lg border ${border}`}>
                 <summary
                   className={`px-3.5 py-2.5 text-[11.5px] font-mono cursor-pointer select-none flex items-center justify-between ${textMuted} ${
                     isDark ? "hover:text-zinc-100" : "hover:text-slate-900"
@@ -929,6 +917,25 @@ export function EnterpriseProblemLibrary({ isDark, isDemo = false, onOpenProblem
                   </div>
                 </div>
               </details>
+            </div>
+
+            {/* Sticky Footer CTA */}
+            <div className={`px-5 py-3.5 border-t shrink-0 flex items-center justify-end gap-2 ${border}`}>
+              <button
+                type="button"
+                onClick={() => handleOpen(activeDrawerItem.slug)}
+                disabled={isDemo || loadingSlug === activeDrawerItem.slug}
+                title={isDemo ? "Demo accounts cannot instantiate projects" : "Create a new project from this problem"}
+                className={`w-full py-2.5 px-4 rounded-lg text-xs font-mono font-semibold border transition-colors ${
+                  isDemo
+                    ? "border-white/[0.06] text-zinc-600 cursor-not-allowed"
+                    : isDark
+                    ? "bg-white/[0.10] hover:bg-white/[0.16] border-white/[0.18] text-zinc-100 cursor-pointer"
+                    : "bg-slate-900 hover:bg-slate-800 border-slate-900 text-white cursor-pointer"
+                }`}
+              >
+                {loadingSlug === activeDrawerItem.slug ? "Loading..." : "Instantiate Project →"}
+              </button>
             </div>
           </aside>
         </div>

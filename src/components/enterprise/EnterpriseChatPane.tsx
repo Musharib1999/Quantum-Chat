@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import {
   Send,
   RotateCw,
+  Loader2,
   Check,
   ArrowRight,
   ChevronDown,
@@ -248,25 +249,42 @@ export function EnterpriseChatPane({
                         >
                           <div className="flex items-center space-x-2 min-w-0">
                             {msg.isStreaming ? (
-                              <RotateCw className={`w-3.5 h-3.5 animate-spin shrink-0 ${isDark ? "text-zinc-400" : "text-[#4F46E5]"}`} />
+                              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isDark ? "bg-sky-400" : "bg-[#4F46E5]"}`} />
+                                <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isDark ? "bg-sky-400" : "bg-[#4F46E5]"}`} />
+                              </span>
                             ) : hasFailedStep ? (
                               <AlertTriangle className={`w-3.5 h-3.5 shrink-0 ${isDark ? "text-rose-400" : "text-[#DC2626]"}`} />
                             ) : (
                               <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${isDark ? "text-emerald-400" : "text-[#059669]"}`} />
                             )}
                             <span className="truncate font-medium">
-                              {msg.isStreaming
-                                ? activeStep?.message || activeStep?.title || "Executing optimization pipeline..."
-                                : hasFailedStep
-                                ? "Compilation failed — review details below and retry"
-                                : `Autonomous pipeline converged (${msg.pipelineSteps?.length || 0} stages complete)`}
+                              {(() => {
+                                const steps = msg.pipelineSteps || [];
+                                const doneCount = steps.filter((s) => s.status === "done").length;
+                                const totalMs = steps.reduce((acc, s) => acc + (s.durationMs || 0), 0);
+                                const totalStr =
+                                  totalMs >= 1000
+                                    ? `${(totalMs / 1000).toFixed(1)}s`
+                                    : totalMs > 0
+                                    ? `${Math.round(totalMs)}ms`
+                                    : "";
+                                if (msg.isStreaming) {
+                                  const label = activeStep?.title || activeStep?.message || "Running optimization...";
+                                  return `${label} (${Math.min(doneCount + 1, Math.max(steps.length, 1))} of ${Math.max(steps.length, 7)})`;
+                                }
+                                if (hasFailedStep) {
+                                  return "Compilation failed — review details below and retry";
+                                }
+                                return `Optimization complete · ${steps.length} steps${totalStr ? ` · ${totalStr}` : ""}`;
+                              })()}
                             </span>
                           </div>
 
                           <div className={`flex items-center space-x-1 shrink-0 ml-3 text-[10px] ${
                             isDark ? "text-zinc-500" : msg.isStreaming ? "text-[#4F46E5]" : "text-[#047857]"
                           }`}>
-                            <span>{isStepsExpanded ? "Hide stages" : "View stages"}</span>
+                            <span>{isStepsExpanded ? "Hide steps" : "View steps"}</span>
                             {isStepsExpanded ? (
                               <ChevronUp className="w-3 h-3" />
                             ) : (
@@ -280,34 +298,57 @@ export function EnterpriseChatPane({
                           <div className={`px-3.5 pb-3 pt-2 border-t space-y-1.5 ${
                             isDark ? "border-white/[0.06] bg-black/25" : "border-[#D1FAE5] bg-white"
                           }`}>
-                            {msg.pipelineSteps!.map((step) => (
-                              <div
-                                key={step.id}
-                                className="flex items-center justify-between py-0.5 text-[10.5px]"
-                              >
-                                <div className="flex items-center space-x-2 min-w-0">
-                                  {step.status === "done" ? (
-                                    <Check className={`w-3 h-3 shrink-0 ${isDark ? "text-emerald-400" : "text-[#059669]"}`} />
-                                  ) : step.status === "running" ? (
-                                    <RotateCw className={`w-3 h-3 animate-spin shrink-0 ${isDark ? "text-zinc-300" : "text-[#4F46E5]"}`} />
-                                  ) : (
-                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-zinc-600 shrink-0" />
-                                  )}
-                                  <span
-                                    className={`truncate ${
-                                      step.status === "running"
-                                        ? isDark ? "text-zinc-100 font-medium" : "text-[#1E293B] font-medium"
-                                        : isDark ? "text-zinc-400" : "text-[#64748B]"
-                                    }`}
-                                  >
-                                    {step.title}
+                            {msg.pipelineSteps!.map((step) => {
+                              const LEGACY_TITLE_MAP: Record<string, string> = {
+                                "Understanding Agent": "Problem Parsing",
+                                "Understanding agent": "Problem Parsing",
+                                "Understanding agent (cached)": "Problem Parsing (cached)",
+                                "Constraint Verification Agent": "Feasibility Check",
+                                "Solver Strategy Decider": "Solver Selection",
+                                "QUBO Hamiltonian Compiler": "QUBO Compilation",
+                                "D-Wave Annealing Sampler": "Annealing Solve",
+                                "Mathematical Verifier": "Solution Verification",
+                                "Business Translation Agent": "Executive Summary",
+                                "Business & Telemetry Explanation": "Executive Summary",
+                              };
+                              const displayTitle = LEGACY_TITLE_MAP[step.title] || step.title;
+                              const durLabel =
+                                step.status === "done" && typeof step.durationMs === "number"
+                                  ? step.durationMs >= 1000
+                                    ? `${(step.durationMs / 1000).toFixed(1)}s`
+                                    : step.durationMs < 10
+                                    ? "<10ms"
+                                    : `${Math.round(step.durationMs)}ms`
+                                  : step.status;
+                              return (
+                                <div
+                                  key={step.id}
+                                  className="flex items-center justify-between py-0.5 text-[10.5px]"
+                                >
+                                  <div className="flex items-center space-x-2 min-w-0">
+                                    {step.status === "done" ? (
+                                      <Check className={`w-3 h-3 shrink-0 ${isDark ? "text-emerald-400" : "text-[#059669]"}`} />
+                                    ) : step.status === "running" ? (
+                                      <Loader2 className={`w-3 h-3 animate-spin shrink-0 ${isDark ? "text-sky-400" : "text-[#4F46E5]"}`} />
+                                    ) : (
+                                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-zinc-600 shrink-0" />
+                                    )}
+                                    <span
+                                      className={`truncate ${
+                                        step.status === "running"
+                                          ? isDark ? "text-zinc-100 font-medium" : "text-[#1E293B] font-medium"
+                                          : isDark ? "text-zinc-400" : "text-[#64748B]"
+                                      }`}
+                                    >
+                                      {displayTitle}
+                                    </span>
+                                  </div>
+                                  <span className={`shrink-0 ml-2 tabular-nums ${step.status === "done" && typeof step.durationMs === "number" ? "" : "capitalize"} ${isDark ? "text-zinc-500" : "text-[#64748B]"}`}>
+                                    {durLabel}
                                   </span>
                                 </div>
-                                <span className={`capitalize shrink-0 ml-2 ${isDark ? "text-zinc-500" : "text-[#64748B]"}`}>
-                                  {step.status}
-                                </span>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </div>
