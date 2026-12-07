@@ -2238,7 +2238,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                   title="D-Wave Quantum Annealing / AutoQUBO Script"
                 >
                   <FileCode className="w-3.5 h-3.5" />
-                  <span>solution.py (Quantum QUBO)</span>
+                  <span>DWave-QUBO</span>
                 </button>
 
                 <button
@@ -2256,7 +2256,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                   title="Deterministic Google OR-Tools CP-SAT Classical Baseline"
                 >
                   <FileCode className="w-3.5 h-3.5" />
-                  <span>ortools_baseline.py (OR-Tools)</span>
+                  <span>Classical-OR Tool</span>
                 </button>
               </div>
 
