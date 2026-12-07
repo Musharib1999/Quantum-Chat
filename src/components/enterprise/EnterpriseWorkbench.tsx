@@ -109,6 +109,7 @@ export interface EnterpriseWorkbenchProps {
   onUpdateExecution?: (updater: (prev: SolverExecution | null) => SolverExecution | null) => void;
   terminalLogs?: string[];
   onUpdateTerminalLogs?: (updater: (prev: string[]) => string[]) => void;
+  requestedTab?: { tab: WorkbenchTab; seq: number } | null;
 }
 
 const AVAILABLE_SOLVERS: Array<{
@@ -281,16 +282,19 @@ export function EnterpriseWorkbench({
   onUpdateExecution,
   terminalLogs: externalTerminalLogs,
   onUpdateTerminalLogs,
+  requestedTab = null,
 }: EnterpriseWorkbenchProps) {
-  const [activeTab, setActiveTab] = useState<WorkbenchTab>("code");
+  const [activeTab, setActiveTab] = useState<WorkbenchTab>(requestedTab?.tab ?? "code");
   const [showQuboDrawer, setShowQuboDrawer] = useState<boolean>(false);
   const [activeCodeFile, setActiveCodeFile] = useState<"solution.py" | "ortools_baseline.py">("solution.py");
   const [resultVarFilter, setResultVarFilter] = useState<"active" | "all">("active");
 
-  // Always auto-select Code Editor tab when entering Workbench
+  // Jump to explicitly requested tab (e.g. "Open Visual Plan" from Copilot card)
   useEffect(() => {
-    setActiveTab("code");
-  }, []);
+    if (requestedTab?.tab) {
+      setActiveTab(requestedTab.tab);
+    }
+  }, [requestedTab?.seq, requestedTab?.tab]);
 
   const handleSelectTab = (tab: WorkbenchTab) => {
     setActiveTab(tab);

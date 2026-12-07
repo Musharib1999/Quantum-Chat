@@ -26,6 +26,7 @@ interface EnterpriseChatPaneProps {
   onStopStreaming?: () => void;
   onClearChat: () => void;
   onFocusWorkbench?: () => void;
+  onOpenVisualPlan?: () => void;
   onCompile?: () => void;
   canCompile?: boolean;
   onRunParallel?: () => void;
@@ -48,6 +49,7 @@ export function EnterpriseChatPane({
   onStopStreaming,
   onClearChat,
   onFocusWorkbench,
+  onOpenVisualPlan,
   onCompile,
   canCompile = false,
   onRunParallel,
@@ -61,9 +63,16 @@ export function EnterpriseChatPane({
 }: EnterpriseChatPaneProps) {
   const [inputText, setInputText] = useState("");
   const [expandedStepsMap, setExpandedStepsMap] = useState<Record<string, boolean>>({});
+  const [expandedDecisionsMap, setExpandedDecisionsMap] = useState<Record<string, boolean>>({});
   const [openExecMenuMsgId, setOpenExecMenuMsgId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const formatSolveTime = (ms: number | null | undefined): string => {
+    if (typeof ms !== "number" || !Number.isFinite(ms)) return "—";
+    if (ms >= 1000) return `${(ms / 1000).toFixed(1)}s`;
+    return `${Math.round(ms)}ms`;
+  };
 
   useEffect(() => {
     if (!openExecMenuMsgId) return;
@@ -426,124 +435,104 @@ export function EnterpriseChatPane({
                     )}
 
                     {/* ── EXECUTIVE SOLUTION CARD (3-Color Option A: Green=Optimal, Amber=Feasible w/ gap or Non-Optimal, Red=Error/Failed) ── */}
-                    {hasRealExecution && msg.executionResult && (
-                      <div
-                        style={{
-                          backgroundColor: isDark
-                            ? execTone === "optimal"
-                              ? "rgba(16, 185, 129, 0.045)"
+                    {hasRealExecution && msg.executionResult && (() => {
+                      const cmp = msg.executionResult.solver_comparison;
+                      const activeVars = Array.isArray(msg.executionResult.selected_variables)
+                        ? msg.executionResult.selected_variables
+                        : [];
+                      const isDecisionsExpanded = !!expandedDecisionsMap[msg.id];
+                      const penaltyVal =
+                        typeof cmp?.quantum?.penalty_lambda === "number" && Number.isFinite(cmp.quantum.penalty_lambda)
+                          ? cmp.quantum.penalty_lambda
+                          : typeof msg.compiledSummary?.penaltyLambda === "number" && Number.isFinite(msg.compiledSummary.penaltyLambda)
+                          ? msg.compiledSummary.penaltyLambda
+                          : null;
+                      const headerTitle = cmp?.verdict_badge || overallExec.label;
+
+                      return (
+                        <div
+                          style={{
+                            backgroundColor: isDark
+                              ? execTone === "optimal"
+                                ? "rgba(16, 185, 129, 0.045)"
+                                : execTone === "error"
+                                ? "rgba(244, 63, 94, 0.05)"
+                                : "rgba(245, 158, 11, 0.045)"
+                              : execTone === "optimal"
+                              ? "#F0FDF4"
                               : execTone === "error"
-                              ? "rgba(244, 63, 94, 0.05)"
-                              : "rgba(245, 158, 11, 0.045)"
-                            : execTone === "optimal"
-                            ? "#F0FDF4"
-                            : execTone === "error"
-                            ? "#FFF1F2"
-                            : "#FFFBEB",
-                        }}
-                        className={`p-4 rounded-xl border font-mono space-y-3.5 ${
-                          execTone === "optimal"
-                            ? isDark
-                              ? "border-emerald-500/25 border-l-[3px] border-l-emerald-400"
-                              : "border-emerald-200 border-l-[3px] border-l-emerald-500"
-                            : execTone === "error"
-                            ? isDark
-                              ? "border-rose-500/25 border-l-[3px] border-l-rose-400"
-                              : "border-rose-200 border-l-[3px] border-l-rose-500"
-                            : isDark
-                            ? "border-amber-500/25 border-l-[3px] border-l-amber-400"
-                            : "border-amber-200 border-l-[3px] border-l-amber-500"
-                        }`}
-                      >
-                        {/* Card Header */}
-                        <div className={`flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b ${
-                          isDark ? "border-white/[0.07]" : "border-slate-200/80"
-                        }`}>
-                          <div className="flex items-center space-x-2">
-                            {execTone === "optimal" ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                            ) : execTone === "error" ? (
-                              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-                            ) : (
-                              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-                            )}
-                            <span className={`text-xs font-semibold ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
-                              {overallExec.label}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-[11px]">
-                            <span className={`px-2 py-0.5 rounded border ${
-                              isDark
-                                ? "bg-white/[0.04] border-white/[0.08] text-zinc-300"
-                                : "bg-white border-slate-200 text-slate-700"
-                            }`}>
-                              Ground energy:{" "}
-                              <span className={`font-semibold ${isDark ? "text-zinc-100" : "text-slate-950"}`}>
-                                {typeof msg.executionResult.energy === "number" && Number.isFinite(msg.executionResult.energy)
-                                  ? msg.executionResult.energy.toFixed(4)
-                                  : "—"}
-                              </span>
-                            </span>
-                            {typeof msg.executionResult.num_reads === "number" && (
-                              <span className={`px-2 py-0.5 rounded border ${
-                                isDark
-                                  ? "bg-white/[0.04] border-white/[0.08] text-zinc-400"
-                                  : "bg-white border-slate-200 text-slate-600"
-                              }`}>
-                                {msg.executionResult.num_reads.toLocaleString()} reads
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Active Allocation Variable Badges */}
-                        <div className="space-y-1.5">
-                          <span className={`text-[10.5px] block ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
-                            Active decisions
-                          </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {Array.isArray(msg.executionResult.selected_variables) &&
-                            msg.executionResult.selected_variables.length > 0 ? (
-                              msg.executionResult.selected_variables.map((v, i) => (
-                                <span
-                                  key={i}
-                                  className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-medium border ${
-                                    isDark
-                                      ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
-                                      : "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                  }`}
-                                >
-                                  {v} = {msg.executionResult?.solution?.[v] ?? 1}
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-zinc-500 text-xs italic">
-                                None active (Ground state 0)
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Parallel Quantum vs. Classical (Google OR-Tools) Benchmark Strip */}
-                        {msg.executionResult.solver_comparison && (
-                          <div className={`pt-3 border-t space-y-2.5 text-[11px] ${
+                              ? "#FFF1F2"
+                              : "#FFFBEB",
+                          }}
+                          className={`p-4 rounded-xl border font-mono space-y-3 ${
+                            execTone === "optimal"
+                              ? isDark
+                                ? "border-emerald-500/25 border-l-[3px] border-l-emerald-400"
+                                : "border-emerald-200 border-l-[3px] border-l-emerald-500"
+                              : execTone === "error"
+                              ? isDark
+                                ? "border-rose-500/25 border-l-[3px] border-l-rose-400"
+                                : "border-rose-200 border-l-[3px] border-l-rose-500"
+                              : isDark
+                              ? "border-amber-500/25 border-l-[3px] border-l-amber-400"
+                              : "border-amber-200 border-l-[3px] border-l-amber-500"
+                          }`}
+                        >
+                          {/* Card Header: Unified Verdict + Compact Metadata Pills */}
+                          <div className={`flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b ${
                             isDark ? "border-white/[0.07]" : "border-slate-200/80"
                           }`}>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className={`font-semibold ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
-                                Solver Benchmark
-                              </span>
-                              <span className={`px-2 py-0.5 rounded border font-medium text-[10.5px] ${
-                                isDark
-                                  ? "bg-white/[0.05] border-white/[0.10] text-zinc-200"
-                                  : "bg-white border-slate-200 text-slate-800"
-                              }`}>
-                                {msg.executionResult.solver_comparison.verdict_badge}
+                            <div className="flex items-center space-x-2 min-w-0">
+                              {execTone === "optimal" ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                              ) : execTone === "error" ? (
+                                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                              ) : (
+                                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                              )}
+                              <span className={`text-xs font-semibold truncate ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                                {headerTitle}
                               </span>
                             </div>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] shrink-0">
+                              {!cmp && (
+                                <span className={`px-2 py-0.5 rounded border ${
+                                  isDark
+                                    ? "bg-white/[0.04] border-white/[0.08] text-zinc-300"
+                                    : "bg-white border-slate-200 text-slate-700"
+                                }`}>
+                                  Obj:{" "}
+                                  <span className={`font-semibold ${isDark ? "text-zinc-100" : "text-slate-950"}`}>
+                                    {typeof msg.executionResult.energy === "number" && Number.isFinite(msg.executionResult.energy)
+                                      ? msg.executionResult.energy.toFixed(4)
+                                      : "—"}
+                                  </span>
+                                </span>
+                              )}
+                              {penaltyVal !== null && (
+                                <span className={`px-2 py-0.5 rounded border tabular-nums ${
+                                  isDark
+                                    ? "bg-white/[0.04] border-white/[0.08] text-zinc-300"
+                                    : "bg-white border-slate-200 text-slate-700"
+                                }`}>
+                                  λ = {penaltyVal}
+                                </span>
+                              )}
+                              {typeof msg.executionResult.num_reads === "number" && (
+                                <span className={`px-2 py-0.5 rounded border tabular-nums ${
+                                  isDark
+                                    ? "bg-white/[0.04] border-white/[0.08] text-zinc-400"
+                                    : "bg-white border-slate-200 text-slate-600"
+                                }`}>
+                                  {msg.executionResult.num_reads.toLocaleString()} reads
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-                            {/* Even 2-column stacked solver cards */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {/* Parallel Quantum vs. Classical (Google OR-Tools) Benchmark Cards */}
+                          {cmp && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
                               <div className={`px-3 py-2.5 rounded-lg border space-y-1 ${
                                 isDark ? "bg-black/25 border-white/[0.07]" : "bg-white border-slate-200"
                               }`}>
@@ -551,17 +540,16 @@ export function EnterpriseChatPane({
                                   <span className={isDark ? "text-zinc-400" : "text-slate-500"}>
                                     D-Wave Simulated Annealing
                                   </span>
-                                  <span className="text-zinc-500 shrink-0">
-                                    {msg.executionResult.solver_comparison.quantum.solve_time_ms ?? "—"} ms
+                                  <span className={`tabular-nums shrink-0 ${isDark ? "text-zinc-500" : "text-slate-400"}`}>
+                                    {formatSolveTime(cmp.quantum.solve_time_ms)}
                                   </span>
                                 </div>
                                 <div className="flex items-baseline justify-between gap-2">
-                                  <span className={`text-xs font-semibold ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
-                                    Obj {msg.executionResult.solver_comparison.quantum.objective_value ?? "—"}
+                                  <span className={`text-xs font-semibold tabular-nums ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                                    Obj {cmp.quantum.objective_value ?? "—"}
                                   </span>
-                                  <span className={`text-[10.5px] ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
-                                    {msg.executionResult.solver_comparison.quantum.constraints_satisfied}/
-                                    {msg.executionResult.solver_comparison.quantum.constraints_total} constraints
+                                  <span className={`text-[10.5px] tabular-nums ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
+                                    {cmp.quantum.constraints_satisfied}/{cmp.quantum.constraints_total} constraints
                                   </span>
                                 </div>
                               </div>
@@ -573,29 +561,91 @@ export function EnterpriseChatPane({
                                   <span className={isDark ? "text-zinc-400" : "text-slate-500"}>
                                     Google OR-Tools CP-SAT
                                   </span>
-                                  <span className="text-zinc-500 shrink-0">
-                                    {msg.executionResult.solver_comparison.classical.solve_time_ms ?? "—"} ms
+                                  <span className={`tabular-nums shrink-0 ${isDark ? "text-zinc-500" : "text-slate-400"}`}>
+                                    {formatSolveTime(cmp.classical.solve_time_ms)}
                                   </span>
                                 </div>
                                 <div className="flex items-baseline justify-between gap-2">
-                                  <span className={`text-xs font-semibold ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
-                                    Obj {msg.executionResult.solver_comparison.classical.objective_value ?? "—"}
+                                  <span className={`text-xs font-semibold tabular-nums ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                                    Obj {cmp.classical.objective_value ?? "—"}
                                   </span>
-                                  <span className={`text-[10.5px] ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
-                                    {msg.executionResult.solver_comparison.classical.constraints_satisfied}/
-                                    {msg.executionResult.solver_comparison.classical.constraints_total} constraints
+                                  <span className={`text-[10.5px] tabular-nums ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
+                                    {cmp.classical.constraints_satisfied}/{cmp.classical.constraints_total} constraints
                                   </span>
                                 </div>
                               </div>
                             </div>
+                          )}
 
-                            <p className={`leading-relaxed font-sans text-xs ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
-                              {msg.executionResult.solver_comparison.summary}
-                            </p>
+                          {/* Footer Row: Collapsible Active Decisions + Open Visual Plan shortcut */}
+                          <div className={`pt-2.5 border-t space-y-2 ${
+                            isDark ? "border-white/[0.07]" : "border-slate-200/80"
+                          }`}>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              {activeVars.length > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedDecisionsMap((prev) => ({
+                                      ...prev,
+                                      [msg.id]: !prev[msg.id],
+                                    }))
+                                  }
+                                  className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                                    isDark
+                                      ? "text-zinc-400 hover:text-zinc-200"
+                                      : "text-slate-600 hover:text-slate-900"
+                                  }`}
+                                >
+                                  <span>Active decisions ({activeVars.length})</span>
+                                  {isDecisionsExpanded ? (
+                                    <ChevronUp className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <ChevronDown className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              ) : (
+                                <span className={`text-[11px] italic ${isDark ? "text-zinc-500" : "text-slate-400"}`}>
+                                  None active (Ground state 0)
+                                </span>
+                              )}
+
+                              {onOpenVisualPlan && (
+                                <button
+                                  type="button"
+                                  onClick={onOpenVisualPlan}
+                                  className={`inline-flex items-center gap-1 font-medium transition-colors cursor-pointer ${
+                                    isDark
+                                      ? "text-emerald-400 hover:text-emerald-300"
+                                      : "text-emerald-700 hover:text-emerald-900"
+                                  }`}
+                                >
+                                  <span>Open Visual Plan</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+
+                            {isDecisionsExpanded && activeVars.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                {activeVars.map((v, i) => (
+                                  <span
+                                    key={i}
+                                    className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-medium border ${
+                                      isDark
+                                        ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                                        : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                    }`}
+                                  >
+                                    {v} = {msg.executionResult?.solution?.[v] ?? 1}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    )}
+                        </div>
+                      );
+                    })()}
 
                     {/* ── CONTEXTUAL INLINE ACTION ROW (Latest assistant card only) ── */}
                     {/* Pre-compile: [Compile] only (nothing to inspect in Workbench yet) */}

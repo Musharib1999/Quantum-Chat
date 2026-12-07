@@ -205,6 +205,10 @@ export default function EnterpriseStudioPage() {
   }, [isInitializing, isAuthenticated]);
 
   const [surfaceMode, setSurfaceMode] = useState<SurfaceMode>("copilot");
+  const [requestedWorkbenchTab, setRequestedWorkbenchTab] = useState<{
+    tab: "model" | "q_matrix" | "solver" | "feasibility" | "deploy" | "code" | "results" | "visual_plan" | "history";
+    seq: number;
+  } | null>(null);
   const [mountedSurfaces, setMountedSurfaces] = useState<{ workbench: boolean; library: boolean }>({
     workbench: false,
     library: false,
@@ -1671,6 +1675,10 @@ export default function EnterpriseStudioPage() {
                 );
               }}
               onFocusWorkbench={() => setSurfaceMode("workbench")}
+              onOpenVisualPlan={() => {
+                setRequestedWorkbenchTab((prev) => ({ tab: "visual_plan", seq: (prev?.seq ?? 0) + 1 }));
+                setSurfaceMode("workbench");
+              }}
               onCompile={handleReSolve}
               canCompile={canCompile}
               onRunParallel={() => handleExecuteSolver("parallel")}
@@ -1842,6 +1850,7 @@ export default function EnterpriseStudioPage() {
                   terminal: updater(prev.terminal),
                 }))
               }
+              requestedTab={requestedWorkbenchTab}
             />
           </div>
         )}
