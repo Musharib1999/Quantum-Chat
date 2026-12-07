@@ -534,18 +534,18 @@ export function VisualPlanView({
           <Layers className="w-6 h-6" />
         </div>
         <div className="space-y-1.5 max-w-md">
-          <div className="text-sm font-semibold">
-            Visual Plan Ready · {archetypeLabel[archetype]}
+          <div className="text-sm font-sans font-medium">
+            No solution visualized yet
           </div>
-          <p className={`text-xs leading-relaxed ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
-            Run the Quantum (D-Wave) and Classical (OR-Tools) solvers to populate the interactive{" "}
+          <p className={`text-xs font-sans leading-relaxed ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
+            Run D-Wave, OR-Tools, or both to inspect the{" "}
             {archetype === "assignment"
-              ? "bipartite assignment matrix and matching flow diagram"
+              ? "assignment grid and flow"
               : archetype === "scheduling"
-              ? "shift roster matrix and headcount utilization bars"
+              ? "shift grid and flow"
               : archetype === "graph"
-              ? "node-edge graph visualization"
-              : "allocation breakdown and budget utilization gauges"}
+              ? "network graph"
+              : "allocation breakdown and capacity pack"}
             .
           </p>
         </div>
@@ -553,14 +553,14 @@ export function VisualPlanView({
           type="button"
           onClick={onReSolve}
           disabled={isSolving}
-          className={`inline-flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-sans font-medium transition-colors cursor-pointer ${
             isDark
-              ? "bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40"
-              : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
-          } ${isSolving ? "opacity-60 cursor-not-allowed" : ""}`}
+              ? "bg-white text-zinc-950 hover:bg-zinc-200"
+              : "bg-slate-900 text-white hover:bg-slate-800"
+          } ${isSolving ? "opacity-50 cursor-not-allowed" : ""}`}
         >
-          <Play className="w-3.5 h-3.5" />
-          <span>{isSolving ? "Solving..." : "Run Solvers & Render Visual Plan"}</span>
+          <Play className="w-3 h-3 fill-current" />
+          <span>{isSolving ? "Solving…" : "Run solvers"}</span>
         </button>
       </div>
     );

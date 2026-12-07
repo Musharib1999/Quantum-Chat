@@ -1859,272 +1859,273 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
         )}
 
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
-        {/* TAB 3: SOLVER STRATEGY & PARALLEL QUANTUM VS. CLASSICAL BENCHMARK                */}
+        {/* TAB 3: SOLVER STRATEGY & RATIONALE (Why this solver was decided)                 */}
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
-        {activeTab === "solver" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-sans font-medium text-slate-900 dark:text-zinc-200">
-                {(() => {
-                  const cmp = execution?.solverComparison;
-                  if (!cmp) return "Solver Execution & Benchmark";
-                  const qRan =
-                    cmp.quantum.status !== "NOT_RUN" &&
-                    cmp.quantum.status !== "SKIPPED" &&
-                    (cmp.quantum.objective_value !== null || cmp.quantum.solve_time_ms !== null);
-                  const cRan =
-                    cmp.classical.status !== "NOT_RUN" &&
-                    cmp.classical.status !== "SKIPPED" &&
-                    (cmp.classical.objective_value !== null || cmp.classical.solve_time_ms !== null);
-                  if (qRan && cRan) return "D-Wave QUBO vs. Google OR-Tools Benchmark";
-                  if (qRan) return "D-Wave QUBO Execution";
-                  if (cRan) return "Google OR-Tools CP-SAT Execution";
-                  return "Solver Execution & Benchmark";
-                })()}
-              </h3>
-              {execution?.solverComparison?.verdict_badge && (
-                <span className="text-[11px] font-mono px-2.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.14] text-slate-900 dark:text-zinc-100 font-semibold">
-                  {execution.solverComparison.verdict_badge}
-                </span>
+        {activeTab === "solver" && (() => {
+          const totalVars = variables.length;
+          const totalConstraints = mathModel?.constraints?.length || 0;
+          const quboSize = qMatrix?.size ?? totalVars;
+          const decisionQubits = qMatrix?.decisionCount ?? totalVars;
+          const slackQubits = qMatrix?.slackCount ?? 0;
+          const nnz = qMatrix?.nnz ?? null;
+          const densityPct =
+            nnz !== null && quboSize > 0
+              ? ((nnz / (quboSize * quboSize)) * 100).toFixed(1)
+              : null;
+          const hasQuadraticObj =
+            /[A-Za-z0-9_]\s*\*\s*[A-Za-z_]/.test(mathModel?.objectiveExpr || "") ||
+            /\^2|\*\*2/.test(mathModel?.objectiveExpr || "");
+          const hasModel = totalVars > 0 || totalConstraints > 0 || Boolean(mathModel?.objectiveExpr?.trim());
+          const recommendedName =
+            solverRouting?.selected ||
+            (hasModel ? "D-Wave QUBO (Simulated Annealing) + Google OR-Tools CP-SAT" : "No model compiled yet");
+          const reasons =
+            solverRouting?.reasons && solverRouting.reasons.length > 0
+              ? solverRouting.reasons
+              : hasModel
+              ? [
+                  `${totalVars} binary decision variables and ${totalConstraints} constraints compiled into a ${quboSize}-qubit QUBO Hamiltonian.`,
+                  hasQuadraticObj
+                    ? "Quadratic objective terms map natively onto QUBO couplings without auxiliary linearization variables."
+                    : "Linear objective and constraints compile cleanly to both QUBO and exact CP-SAT integer models.",
+                  "Google OR-Tools CP-SAT runs alongside as an exact deterministic baseline to verify global optimality.",
+                ]
+              : [];
+
+          return (
+            <div className="space-y-6 max-w-4xl">
+              {/* Top Hairline Strategy Header */}
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 pb-3 border-b ${
+                  isDark ? "border-white/[0.08]" : "border-slate-200"
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      hasModel ? "bg-emerald-400" : isDark ? "bg-zinc-600" : "bg-slate-400"
+                    }`}
+                  />
+                  <h3 className={`text-xs font-sans font-medium truncate ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                    {recommendedName}
+                  </h3>
+                </div>
+                {hasModel && (
+                  <span className={`text-[11px] font-mono tabular-nums ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                    {hasQuadraticObj ? "Quadratic · QUBO + CP-SAT" : "Linear · QUBO + CP-SAT"}
+                  </span>
+                )}
+              </div>
+
+              {!hasModel ? (
+                <div
+                  className={`py-8 rounded-lg border border-dashed text-center text-xs font-sans ${
+                    isDark ? "border-white/[0.08] text-zinc-500" : "border-slate-200 text-slate-500"
+                  }`}
+                >
+                  Compile a problem in Copilot to inspect solver routing rationale and hardware profile.
+                </div>
+              ) : (
+                <>
+                  {/* Routing Rationale */}
+                  {reasons.length > 0 && (
+                    <section className="space-y-2">
+                      <h4 className={`text-[11px] font-sans font-medium ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
+                        Why this solver strategy
+                      </h4>
+                      <ul className="space-y-1.5">
+                        {reasons.map((reason, idx) => (
+                          <li
+                            key={idx}
+                            className={`flex items-baseline gap-2.5 text-xs font-sans leading-relaxed ${
+                              isDark ? "text-zinc-200" : "text-slate-800"
+                            }`}
+                          >
+                            <span className={`text-[10px] select-none shrink-0 ${isDark ? "text-zinc-600" : "text-slate-400"}`}>
+                              —
+                            </span>
+                            <span>{reason}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
+                  {/* Problem & QUBO Profile (4 clean hairline stats) */}
+                  <section
+                    className={`grid grid-cols-2 sm:grid-cols-4 gap-4 py-3.5 border-t border-b ${
+                      isDark ? "border-white/[0.08]" : "border-slate-200"
+                    }`}
+                  >
+                    <div className="space-y-0.5">
+                      <div className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                        Decision variables
+                      </div>
+                      <div className={`text-sm font-mono font-medium tabular-nums ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                        {totalVars} binary
+                      </div>
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                        QUBO qubits
+                      </div>
+                      <div className={`text-sm font-mono font-medium tabular-nums ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                        {decisionQubits}{" "}
+                        <span className={`text-[11px] font-normal ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                          · {slackQubits} slack
+                        </span>
+                      </div>
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                        Q-Matrix couplings
+                      </div>
+                      <div className={`text-sm font-mono font-medium tabular-nums ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                        {nnz !== null ? nnz.toLocaleString() : "—"}
+                        {densityPct !== null && (
+                          <span className={`text-[11px] font-normal ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                            {" "}· {densityPct}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                        Penalty stiffness
+                      </div>
+                      <div className={`text-sm font-mono font-medium tabular-nums ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                        λ = {qMatrix?.penaltyWeight ?? penaltyLambda}
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Solver Fit Comparison (Why each engine fits this model) */}
+                  <section className="space-y-2.5">
+                    <h4 className={`text-[11px] font-sans font-medium ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
+                      Engine suitability
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div
+                        className={`rounded-lg border p-4 space-y-3 ${
+                          isDark ? "bg-white/[0.015] border-white/[0.08]" : "bg-white border-slate-200"
+                        }`}
+                      >
+                        <div>
+                          <div className={`text-xs font-sans font-medium ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                            D-Wave QUBO
+                          </div>
+                          <div className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                            Simulated Annealing (neal)
+                          </div>
+                        </div>
+                        <p className={`text-xs font-sans leading-relaxed ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
+                          {hasQuadraticObj
+                            ? "Handles pairwise quadratic interactions natively in the Q-matrix with zero auxiliary linearization variables. Constraints are enforced via squared penalty λ."
+                            : "Encodes binary decisions and constraints into a single unconstrained quadratic energy landscape, sampling 5,000 low-energy states in parallel."}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCodeFile("solution.py");
+                            handleSelectTab("code");
+                          }}
+                          className={`text-[11px] font-sans transition-colors cursor-pointer ${
+                            isDark ? "text-zinc-400 hover:text-white" : "text-slate-500 hover:text-slate-950"
+                          }`}
+                        >
+                          Inspect DWave-QUBO code →
+                        </button>
+                      </div>
+
+                      <div
+                        className={`rounded-lg border p-4 space-y-3 ${
+                          isDark ? "bg-white/[0.015] border-white/[0.08]" : "bg-white border-slate-200"
+                        }`}
+                      >
+                        <div>
+                          <div className={`text-xs font-sans font-medium ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                            Google OR-Tools
+                          </div>
+                          <div className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                            CP-SAT Exact Branch-and-Cut
+                          </div>
+                        </div>
+                        <p className={`text-xs font-sans leading-relaxed ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
+                          {hasQuadraticObj
+                            ? "Enforces all constraints natively as hard rules with zero penalty tuning, linearizing quadratic terms via McCormick inequalities to prove global optimality."
+                            : "Enforces all constraints natively with zero slack bits or penalty tuning, providing a deterministic global optimum to benchmark the QUBO solver against."}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCodeFile("ortools_baseline.py");
+                            handleSelectTab("code");
+                          }}
+                          className={`text-[11px] font-sans transition-colors cursor-pointer ${
+                            isDark ? "text-zinc-400 hover:text-white" : "text-slate-500 hover:text-slate-950"
+                          }`}
+                        >
+                          Inspect Classical-OR Tool code →
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Target Solver Selector (clean hairline list) */}
+                  <section className="space-y-2">
+                    <h4 className={`text-[11px] font-sans font-medium ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
+                      Default execution target
+                    </h4>
+                    <div
+                      className={`border-t border-b divide-y ${
+                        isDark ? "border-white/[0.08] divide-white/[0.06]" : "border-slate-200 divide-slate-100"
+                      }`}
+                    >
+                      {AVAILABLE_SOLVERS.map((s) => {
+                        const isSelected = selectedSolver === s.id;
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => onSelectSolver(s.id)}
+                            className={`w-full py-2.5 px-2 -mx-2 rounded-md flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                              isDark ? "hover:bg-white/[0.025]" : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`w-2 h-2 rounded-full border shrink-0 ${
+                                  isSelected
+                                    ? isDark
+                                      ? "bg-white border-white"
+                                      : "bg-slate-900 border-slate-900"
+                                    : isDark
+                                    ? "border-zinc-600"
+                                    : "border-slate-300"
+                                }`}
+                              />
+                              <div className="min-w-0">
+                                <div className={`text-xs font-sans font-medium truncate ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                                  {s.name}
+                                </div>
+                                <div className={`text-[11px] font-sans truncate ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                                  {s.description}
+                                </div>
+                              </div>
+                            </div>
+                            <span className={`text-[10.5px] font-mono shrink-0 ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                              {s.badge}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                </>
               )}
             </div>
-
-            {execution?.solverComparison ? (
-              <div className="space-y-4 font-mono text-xs">
-                {/* Comparative AI Verdict Card */}
-                <div
-                  style={{
-                    backgroundColor: isDark ? "#111216" : "#F8FAFC",
-                  }}
-                  className="p-4 rounded-xl border border-slate-200 dark:border-white/[0.1] space-y-2"
-                >
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-slate-900 dark:text-zinc-100">
-                      Comparative Optimality &amp; Feasibility Verdict
-                    </span>
-                    <div className="flex items-center space-x-2 text-slate-500 dark:text-zinc-400">
-                      <span>
-                        Optimality Gap:{" "}
-                        <strong className="text-slate-900 dark:text-zinc-100">
-                          {execution.solverComparison.optimality_gap_pct !== null
-                            ? `${execution.solverComparison.optimality_gap_pct.toFixed(2)}%`
-                            : "—"}
-                        </strong>
-                      </span>
-                      <span>·</span>
-                      <span>
-                        Decision Overlap:{" "}
-                        <strong className="text-slate-900 dark:text-zinc-100">
-                          {execution.solverComparison.decision_overlap_pct !== null
-                            ? `${execution.solverComparison.decision_overlap_pct}%`
-                            : "—"}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed font-sans">
-                    {execution.solverComparison.summary}
-                  </p>
-                </div>
-
-                {/* Head-to-Head Side-by-Side Comparison Table */}
-                <div
-                  style={{
-                    backgroundColor: isDark ? "#13141A" : "#FFFFFF",
-                  }}
-                  className="w-full border border-slate-200 dark:border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
-                >
-                  <table className="w-full min-w-[500px] text-left border-collapse text-xs">
-                    <thead
-                      style={{
-                        backgroundColor: isDark ? "#090A0D" : "#F8FAFC",
-                      }}
-                      className="text-slate-600 dark:text-zinc-400 border-b border-slate-200 dark:border-white/[0.08] text-[11px]"
-                    >
-                      <tr>
-                        <th className="p-3">Metric</th>
-                        <th className="p-3">Quantum Annealing (D-Wave QUBO)</th>
-                        <th className="p-3">Classical Exact (Google OR-Tools CP-SAT)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
-                      {(() => {
-                        const comp = execution.solverComparison!;
-                        const qStatus = classifySolverSide(comp.quantum, "quantum", comp);
-                        const cStatus = classifySolverSide(comp.classical, "classical", comp);
-                        const bothRanForDiff =
-                          comp.quantum.status !== "NOT_RUN" && comp.classical.status !== "NOT_RUN";
-                        const qSet = new Set(comp.quantum.selected_variables || []);
-                        const cSet = new Set(comp.classical.selected_variables || []);
-                        return (
-                          <>
-                            <tr>
-                              <td className="p-3 text-slate-500 dark:text-zinc-400">Convergence Status</td>
-                              <td className="p-3">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${statusToneBadgeClass(
-                                    qStatus.tone,
-                                    isDark
-                                  )}`}
-                                >
-                                  {qStatus.label}
-                                </span>
-                              </td>
-                              <td className="p-3">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${statusToneBadgeClass(
-                                    cStatus.tone,
-                                    isDark
-                                  )}`}
-                                >
-                                  {cStatus.label}
-                                </span>
-                              </td>
-                            </tr>
-
-                            <tr>
-                              <td className="p-3 text-slate-500 dark:text-zinc-400">Objective Value</td>
-                              <td className="p-3 font-semibold text-slate-900 dark:text-zinc-100">
-                                {comp.quantum.objective_value ?? "—"}
-                              </td>
-                              <td className="p-3 font-semibold text-slate-900 dark:text-zinc-100">
-                                {comp.classical.objective_value ?? "—"}
-                              </td>
-                            </tr>
-
-                            <tr>
-                              <td className="p-3 text-slate-500 dark:text-zinc-400">Constraints Satisfied</td>
-                              <td className="p-3 text-slate-800 dark:text-zinc-200">
-                                {comp.quantum.constraints_satisfied} / {comp.quantum.constraints_total}
-                              </td>
-                              <td className="p-3 text-slate-800 dark:text-zinc-200">
-                                {comp.classical.constraints_satisfied} / {comp.classical.constraints_total}
-                              </td>
-                            </tr>
-
-                            <tr>
-                              <td className="p-3 text-slate-500 dark:text-zinc-400">Execution Latency</td>
-                              <td className="p-3 text-slate-800 dark:text-zinc-200">
-                                {comp.quantum.solve_time_ms ?? "—"} ms{" "}
-                                <span className="text-slate-500 dark:text-zinc-500 text-[10px]">
-                                  ({(execution.numReads ?? 1000).toLocaleString()} annealing reads)
-                                </span>
-                              </td>
-                              <td className="p-3 text-slate-800 dark:text-zinc-200">
-                                {comp.classical.solve_time_ms ?? "—"} ms{" "}
-                                <span className="text-slate-500 dark:text-zinc-500 text-[10px]">(Branch-and-cut CP-SAT)</span>
-                              </td>
-                            </tr>
-
-                            <tr>
-                              <td className="p-3 text-slate-500 dark:text-zinc-400">Formulation Mechanism</td>
-                              <td className="p-3 text-slate-700 dark:text-zinc-300 text-[11px]">
-                                Unconstrained Penalty QUBO (λ = {comp.quantum.penalty_lambda ?? penaltyLambda},{" "}
-                                {comp.quantum.logical_qubits ?? "—"} qubits)
-                              </td>
-                              <td className="p-3 text-slate-700 dark:text-zinc-300 text-[11px]">
-                                Hard Linear / Integer Constraints (0 slack bits)
-                              </td>
-                            </tr>
-
-                            <tr>
-                              <td className="p-3 text-slate-500 dark:text-zinc-400 align-top">Active Decisions (x = 1)</td>
-                              <td className="p-3">
-                                <div className="flex flex-wrap gap-1">
-                                  {comp.quantum.selected_variables.length > 0 ? (
-                                    comp.quantum.selected_variables.map((v, i) => {
-                                      const isDiff = bothRanForDiff && !cSet.has(v);
-                                      return (
-                                        <span
-                                          key={i}
-                                          title={isDiff ? "Differs from Google OR-Tools selection" : undefined}
-                                          className={`px-2 py-0.5 rounded text-[10px] border ${
-                                            isDiff
-                                              ? "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-500/12 dark:border-amber-500/40 dark:text-amber-200 font-medium"
-                                              : "bg-slate-100 border-slate-200 text-slate-800 dark:bg-white/[0.06] dark:border-white/[0.1] dark:text-zinc-200"
-                                          }`}
-                                        >
-                                          {v}
-                                        </span>
-                                      );
-                                    })
-                                  ) : (
-                                    <span className="text-slate-400 dark:text-zinc-500 italic">None</span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="p-3">
-                                <div className="flex flex-wrap gap-1">
-                                  {comp.classical.selected_variables.length > 0 ? (
-                                    comp.classical.selected_variables.map((v, i) => {
-                                      const isDiff = bothRanForDiff && !qSet.has(v);
-                                      return (
-                                        <span
-                                          key={i}
-                                          title={isDiff ? "Differs from D-Wave QUBO selection" : undefined}
-                                          className={`px-2 py-0.5 rounded text-[10px] border ${
-                                            isDiff
-                                              ? "bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-500/12 dark:border-emerald-500/40 dark:text-emerald-200 font-medium"
-                                              : "bg-slate-100 border-slate-200 text-slate-800 dark:bg-white/[0.06] dark:border-white/[0.1] dark:text-zinc-200"
-                                          }`}
-                                        >
-                                          {v}
-                                        </span>
-                                      );
-                                    })
-                                  ) : (
-                                    <span className="text-slate-400 dark:text-zinc-500 italic">None</span>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          </>
-                        );
-                      })()}
-
-                      <tr>
-                        <td className="p-3 text-slate-500 dark:text-zinc-400">Compiled Script</td>
-                        <td className="p-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveCodeFile("solution.py");
-                              handleSelectTab("code");
-                            }}
-                            className="px-2.5 py-1 rounded bg-white hover:bg-slate-50 border border-slate-300 hover:border-slate-400 text-slate-800 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:border-white/[0.12] dark:text-zinc-100 text-[11px] cursor-pointer transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
-                          >
-                            Open solution.py →
-                          </button>
-                        </td>
-                        <td className="p-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveCodeFile("ortools_baseline.py");
-                              handleSelectTab("code");
-                            }}
-                            className="px-2.5 py-1 rounded bg-white hover:bg-slate-50 border border-slate-300 hover:border-slate-400 text-slate-800 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] dark:border-white/[0.12] dark:text-zinc-100 text-[11px] cursor-pointer transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
-                          >
-                            Open ortools_baseline.py →
-                          </button>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ) : (
-              <div
-                style={{
-                  backgroundColor: isDark ? "#13141A" : "#F8FAFC",
-                }}
-                className="p-6 rounded-xl border border-dashed border-slate-300 dark:border-white/[0.1] text-center text-xs text-slate-500 dark:text-zinc-500"
-              >
-                Run D-Wave QUBO, Google OR-Tools, or both in parallel from the top bar to view solver metrics and benchmarks.
-              </div>
-            )}
-          </div>
-        )}
+          );
+        })()}
 
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
         {/* TAB 4: FEASIBILITY & PRESOLVE                                                    */}
@@ -2506,74 +2507,109 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
         )}
 
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
-        {/* TAB 7: RESULT (CLEAN 3-ZONE EXECUTIVE SUMMARY & PARALLEL BENCHMARK)              */}
+        {/* TAB 7: RESULTS (Minimalist Verdict, Solver Comparison & Decision Variables)      */}
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
         {activeTab === "results" && (
-          <div className="space-y-6 text-xs">
+          <div className="space-y-6 max-w-4xl text-xs">
             {!execution ? (
               <div
-                style={{
-                  backgroundColor: isDark ? "#0C0D11" : "#F8FAFC",
-                }}
-                className="p-10 rounded-xl border border-dashed border-slate-300 dark:border-white/[0.1] text-center space-y-2"
+                className={`py-8 rounded-lg border border-dashed text-center text-xs font-sans ${
+                  isDark ? "border-white/[0.08] text-zinc-500" : "border-slate-200 text-slate-500"
+                }`}
               >
-                <div className="text-sm font-medium text-slate-900 dark:text-zinc-200 font-sans">No execution results yet</div>
-                <p className="text-xs text-slate-500 dark:text-zinc-500 font-sans">
-                  Run a problem in Copilot or select an action from the <span className="text-slate-800 dark:text-zinc-300 font-mono">Solve</span> menu in the top bar.
-                </p>
+                No execution results yet. Run D-Wave QUBO, Google OR-Tools, or both in parallel from the top bar.
               </div>
             ) : (() => {
               const comp = execution.solverComparison;
-              const qNotRun = comp?.quantum?.status === "NOT_RUN";
-              const cNotRun = comp?.classical?.status === "NOT_RUN";
+              const qRan = comp
+                ? comp.quantum.status !== "NOT_RUN" &&
+                  comp.quantum.status !== "SKIPPED" &&
+                  (comp.quantum.objective_value !== null || comp.quantum.solve_time_ms !== null)
+                : true;
+              const cRan = Boolean(
+                comp &&
+                  comp.classical.status !== "NOT_RUN" &&
+                  comp.classical.status !== "SKIPPED" &&
+                  (comp.classical.objective_value !== null || comp.classical.solve_time_ms !== null)
+              );
+              const bothRan = qRan && cRan;
               const totalConstraints = mathModel?.constraints?.length || comp?.quantum?.constraints_total || 0;
               const isTrivialZero =
                 totalConstraints === 0 &&
                 (execution.selectedVariables?.length || 0) === 0 &&
                 (execution.objectiveValue === null || Math.abs(execution.objectiveValue) < 1e-6);
-
               const isZeroObjective =
                 Boolean(mathModel) &&
                 ["", "0", "0.0", "(0)", "(0.0)", "-0", "-0.0"].includes((mathModel.objectiveExpr || "").trim());
 
-              const bothFeasible = Boolean(
-                !isTrivialZero &&
-                !isZeroObjective &&
-                (comp
-                  ? qNotRun
-                    ? comp.classical.feasible
-                    : cNotRun
-                    ? comp.quantum.feasible
-                    : comp.quantum.feasible && comp.classical.feasible
-                  : execution.feasible)
-              );
+              const overallStatus = classifyOverallExecution(execution);
+              const qSideClass = classifySolverSide(comp?.quantum, "quantum", comp);
+              const cSideClass = classifySolverSide(comp?.classical, "classical", comp);
+
+              const dotForTone = (tone: string | undefined) =>
+                tone === "optimal"
+                  ? "bg-emerald-400"
+                  : tone === "error"
+                  ? "bg-rose-400"
+                  : tone === "warning"
+                  ? "bg-amber-400"
+                  : isDark
+                  ? "bg-zinc-500"
+                  : "bg-slate-400";
 
               const verdictTitle = isTrivialZero
                 ? "Unconstrained Trivial Zero State"
                 : isZeroObjective
                 ? "Objective Expression Missing (Constant 0)"
-                : comp?.verdict_badge
+                : bothRan && comp?.verdict_badge
                 ? comp.verdict_badge
+                : qRan && !cRan
+                ? `D-Wave QUBO · ${qSideClass.label}`
+                : cRan && !qRan
+                ? `Google OR-Tools · ${cSideClass.label}`
                 : execution.feasible
                 ? "Feasible Solution Found"
                 : "Constraint Bounds Infeasible";
 
-              const normalizedCompSummary = comp?.summary
-                ? comp.summary
-                    .replace(
-                      /D-Wave QUBO \(Penalty = ([^)]+)\)/g,
-                      `D-Wave QUBO (Energy = ${typeof execution.energy === "number" ? execution.energy.toFixed(2) : "$1"})`
-                    )
-                    .replace(/Click "Recompile & Solve"/g, 'Select "Compile" from the Solve menu')
-                : null;
+              const fmtSec = (ms: number | null | undefined) => {
+                if (typeof ms !== "number" || !Number.isFinite(ms)) return "—";
+                return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`;
+              };
 
-              const verdictSubtitle = isTrivialZero
-                ? "No constraints were compiled into this model (0/0). Re-submit the problem or add constraints in the Model tab."
-                : normalizedCompSummary
-                ? normalizedCompSummary
-                : execution.feasible
-                ? `Solver converged across ${typeof execution.numReads === "number" ? execution.numReads.toLocaleString() : "1,000"} annealing reads with penalty stiffness λ = ${execution.penaltyWeight ?? penaltyLambda}.`
-                : `Solver could not satisfy all constraints at λ = ${execution.penaltyWeight ?? penaltyLambda}. Adjust λ or inspect constraint bounds.`;
+              const qObjRaw = comp?.quantum?.objective_value ?? execution.objectiveValue;
+              const qObjDisplay =
+                typeof qObjRaw === "number" && Number.isFinite(qObjRaw)
+                  ? Number.isInteger(qObjRaw)
+                    ? qObjRaw.toLocaleString()
+                    : qObjRaw.toFixed(2)
+                  : "—";
+              const cObjRaw = comp?.classical?.objective_value;
+              const cObjDisplay =
+                typeof cObjRaw === "number" && Number.isFinite(cObjRaw)
+                  ? Number.isInteger(cObjRaw)
+                    ? cObjRaw.toLocaleString()
+                    : cObjRaw.toFixed(2)
+                  : "—";
+
+              const qSat = comp ? comp.quantum.constraints_satisfied : execution.feasible ? totalConstraints : 0;
+              const qTot = comp ? comp.quantum.constraints_total : totalConstraints;
+              const cSat = comp ? comp.classical.constraints_satisfied : null;
+              const cTot = comp ? comp.classical.constraints_total : totalConstraints;
+
+              // Gap vs Problem Library verified best-known value
+              const libGap = (obj: number | null | undefined, feasible: boolean | null | undefined) => {
+                if (!libraryReference) return null;
+                if (typeof obj !== "number" || !feasible) return "no feasible solution";
+                const best = libraryReference.bestKnown.value;
+                if (Math.abs(best) < 1e-9) return Math.abs(obj) < 1e-6 ? "0.00% gap" : "gap undefined";
+                const pct = (Math.abs(obj - best) / Math.abs(best)) * 100;
+                const worse = libraryReference.objectiveSense === "Minimize" ? obj > best : obj < best;
+                return pct < 0.005
+                  ? "matches best known"
+                  : `${pct.toFixed(2)}% ${worse ? "worse than" : "better than"} best known`;
+              };
+              const libQuantumGap = qRan ? libGap(qObjRaw, comp?.quantum?.feasible ?? execution.feasible) : null;
+              const libClassicalGap = cRan ? libGap(cObjRaw, comp?.classical?.feasible) : null;
 
               const allRows: Array<{ name: string; qVal: number; cVal: number | null }> = (
                 Object.keys(execution.solution || {}).length > 0
@@ -2585,285 +2621,261 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
               ).map(([name, qVal]) => ({
                 name,
                 qVal: Number(qVal),
-                cVal: comp
+                cVal: cRan && comp
                   ? comp.classical.selected_variables?.includes(name)
                     ? 1
                     : 0
                   : null,
               }));
 
-              const activeRows = allRows.filter((r) => r.qVal > 0 || (r.cVal !== null && r.cVal > 0));
+              const activeRows = allRows.filter((r) => (qRan && r.qVal > 0) || (r.cVal !== null && r.cVal > 0));
               const displayedRows = resultVarFilter === "active" && activeRows.length > 0 ? activeRows : allRows;
-
-              const qObjDisplay =
-                typeof (comp?.quantum?.objective_value ?? execution.objectiveValue) === "number"
-                  ? Number(comp?.quantum?.objective_value ?? execution.objectiveValue).toFixed(2)
-                  : "—";
-              const qEnergyDisplay =
-                typeof execution.energy === "number" ? execution.energy.toFixed(2) : null;
-              const showEnergyNote =
-                qEnergyDisplay !== null &&
-                qObjDisplay !== "—" &&
-                Math.abs(Number(execution.energy) - Number(comp?.quantum?.objective_value ?? execution.objectiveValue)) > 0.01;
-
-              const cObjDisplay =
-                typeof comp?.classical?.objective_value === "number"
-                  ? comp.classical.objective_value.toFixed(2)
-                  : "—";
-
-              // Gap versus the Problem Library's verified best-known value (only for projects opened from the library)
-              const libGap = (obj: number | null | undefined, feasible: boolean | null | undefined) => {
-                if (!libraryReference) return null;
-                if (typeof obj !== "number" || !feasible) return "no feasible solution";
-                const best = libraryReference.bestKnown.value;
-                if (Math.abs(best) < 1e-9) return Math.abs(obj) < 1e-6 ? "0.00% gap" : "gap undefined";
-                const pct = (Math.abs(obj - best) / Math.abs(best)) * 100;
-                const worse = libraryReference.objectiveSense === "Minimize" ? obj > best : obj < best;
-                return pct < 0.005 ? "matches best known" : `${pct.toFixed(2)}% ${worse ? "worse than" : "better than"} best known`;
-              };
-              const libQuantumGap = libGap(comp?.quantum?.objective_value ?? execution.objectiveValue, comp?.quantum?.feasible ?? execution.feasible);
-              const libClassicalGap = comp && comp.classical.status !== "NOT_RUN" ? libGap(comp.classical.objective_value, comp.classical.feasible) : null;
-
-              const fmtMs = (ms: number | null | undefined) => {
-                if (typeof ms !== "number") return "—";
-                return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`;
-              };
-
-              const overallStatus = classifyOverallExecution(execution);
-              const qSideClass = classifySolverSide(comp?.quantum, "quantum", comp);
-              const cSideClass = classifySolverSide(comp?.classical, "classical", comp);
 
               return (
                 <>
-                  {/* ── ZONE 1: SINGLE HERO VERDICT BANNER (Semantic Light Callout: Optimal=Emerald, Infeasible/Gap=Amber Warning, Crash=Red) ── */}
+                  {/* Top Hairline Verdict Strip (matches Solver tab aesthetic) */}
                   <div
-                    className={`rounded-xl border p-4 space-y-2 ${
-                      overallStatus.tone === "optimal"
-                        ? isDark
-                          ? "bg-emerald-500/[0.05] border-emerald-500/25"
-                          : "bg-[#ECFDF5] border-[#D1FAE5]"
-                        : overallStatus.tone === "error"
-                        ? isDark
-                          ? "bg-rose-500/[0.06] border-rose-500/25"
-                          : "bg-[#FEF2F2] border-[#FECACA]"
-                        : isDark
-                        ? "bg-amber-500/[0.05] border-amber-500/25"
-                        : "bg-[#FFFBEB] border-[#FDE68A]"
+                    className={`flex flex-wrap items-center justify-between gap-2 pb-3 border-b ${
+                      isDark ? "border-white/[0.08]" : "border-slate-200"
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center space-x-2.5">
-                        <span
-                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                            overallStatus.tone === "optimal"
-                              ? "bg-[#059669] dark:bg-emerald-400"
-                              : overallStatus.tone === "error"
-                              ? "bg-[#DC2626] dark:bg-rose-400"
-                              : "bg-[#D97706] dark:bg-amber-400"
-                          }`}
-                        />
-                        <h3
-                          className={`text-sm sm:text-base font-semibold font-sans tracking-tight ${
-                            isDark
-                              ? "text-zinc-100"
-                              : overallStatus.tone === "optimal"
-                              ? "text-[#065F46]"
-                              : overallStatus.tone === "error"
-                              ? "text-[#991B1B]"
-                              : "text-[#92400E]"
-                          }`}
-                        >
-                          {verdictTitle}
-                        </h3>
-                      </div>
-                      <div className="flex items-center space-x-2 text-[11px] font-mono text-[#64748B] dark:text-zinc-400">
-                        <span>λ = {execution.penaltyWeight ?? penaltyLambda}</span>
-                        <span>·</span>
-                        <span>{typeof execution.numReads === "number" ? execution.numReads.toLocaleString() : "1,000"} reads</span>
-                      </div>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotForTone(overallStatus.tone)}`} />
+                      <h3 className={`text-xs font-sans font-medium truncate ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                        {verdictTitle}
+                      </h3>
                     </div>
-                    <p
-                      className={`text-[13px] leading-relaxed font-sans max-w-3xl ${
-                        isDark
-                          ? "text-zinc-300"
-                          : overallStatus.tone === "optimal"
-                          ? "text-[#065F46]/90"
-                          : overallStatus.tone === "error"
-                          ? "text-[#7F1D1D]"
-                          : "text-[#78350F]"
-                      }`}
-                    >
-                      {verdictSubtitle}
-                    </p>
+
+                    {bothRan && comp && (
+                      <div className={`flex items-center gap-3 text-[11px] font-mono tabular-nums ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                        <span>
+                          Gap{" "}
+                          <strong className={isDark ? "text-zinc-200 font-medium" : "text-slate-900 font-medium"}>
+                            {comp.optimality_gap_pct !== null ? `${comp.optimality_gap_pct.toFixed(2)}%` : "—"}
+                          </strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Overlap{" "}
+                          <strong className={isDark ? "text-zinc-200 font-medium" : "text-slate-900 font-medium"}>
+                            {comp.decision_overlap_pct !== null ? `${comp.decision_overlap_pct}%` : "—"}
+                          </strong>
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  {/* ── ZONE 2: DISTINCT SOLVER COMPARISON CARDS (Quantum = Subtle Violet · Classical = Subtle Cyan) ── */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    {/* Left: Quantum (D-Wave QUBO) — Subtle Violet Identity */}
-                    {(() => {
-                      const qSat = comp ? comp.quantum.constraints_satisfied : execution.feasible ? totalConstraints : 0;
-                      const qTot = comp ? comp.quantum.constraints_total : totalConstraints;
-                      const qHasViolation = !qNotRun && qTot > 0 && qSat < qTot;
-                      const cSat = comp ? comp.classical.constraints_satisfied : null;
-                      const cTot = comp ? comp.classical.constraints_total : totalConstraints;
-                      const cHasViolation = !cNotRun && cSat !== null && cTot > 0 && cSat < cTot;
-
-                      return (
-                        <>
-                          {/* Left: Quantum (D-Wave QUBO) — Clean uniform border + Violet identity dot */}
-                          <div
-                            style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
-                            className={`rounded-xl border p-4 sm:p-5 space-y-3 ${
-                              isDark
-                                ? "border-white/[0.08]"
-                                : "border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-2 text-xs font-medium font-sans text-[#1E293B] dark:text-zinc-300">
-                                <span className="w-2 h-2 rounded-full bg-[#7C3AED] shrink-0" />
-                                <span>Quantum Annealing · D-Wave QUBO</span>
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-semibold border ${
-                                  qNotRun
-                                    ? statusToneBadgeClass("neutral", isDark)
-                                    : isTrivialZero
-                                    ? statusToneBadgeClass("warning", isDark)
-                                    : statusToneBadgeClass(qSideClass.tone, isDark)
-                                }`}
-                              >
-                                {qNotRun ? "NOT RUN" : isTrivialZero ? "UNCONSTRAINED" : qSideClass.label}
-                              </span>
+                  {/* Calm Side-by-Side Solver Result Cards (collapses to 1 column when only 1 solver ran) */}
+                  <div className={`grid grid-cols-1 ${bothRan ? "sm:grid-cols-2" : ""} gap-4`}>
+                    {qRan && (
+                      <div
+                        className={`rounded-lg border p-4 space-y-4 ${
+                          isDark ? "bg-white/[0.015] border-white/[0.08]" : "bg-white border-slate-200"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className={`text-xs font-sans font-medium ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                              D-Wave QUBO
                             </div>
-
-                            <div className="flex items-baseline space-x-2.5">
-                              <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
-                                {qObjDisplay}
-                              </span>
-                              <span className="text-[11px] text-[#64748B] dark:text-zinc-500 font-sans">objective</span>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#64748B] dark:text-zinc-400 pt-1">
-                              <span>
-                                Constraints:{" "}
-                                <strong
-                                  className={
-                                    qHasViolation
-                                      ? "text-amber-700 dark:text-amber-400 font-semibold"
-                                      : "text-[#1E293B] dark:text-zinc-200 font-medium"
-                                  }
-                                >
-                                  {qSat}/{qTot}
-                                </strong>
-                              </span>
-                              <span>
-                                Time:{" "}
-                                <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
-                                  {fmtMs(comp?.quantum?.solve_time_ms)}
-                                </strong>
-                              </span>
-                              {showEnergyNote && (
-                                <span className="text-[#64748B] dark:text-zinc-500" title="Raw QUBO Hamiltonian energy including penalty">
-                                  Energy: {qEnergyDisplay}
-                                </span>
-                              )}
+                            <div className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                              Simulated Annealing (neal)
                             </div>
                           </div>
+                          <span className={`inline-flex items-center gap-1.5 text-[11px] font-sans ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${dotForTone(isTrivialZero ? "warning" : qSideClass.tone)}`} />
+                            <span>{isTrivialZero ? "UNCONSTRAINED" : qSideClass.label}</span>
+                          </span>
+                        </div>
 
-                          {/* Right: Classical (Google OR-Tools CP-SAT) — Clean uniform border + Cyan identity dot */}
-                          <div
-                            style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
-                            className={`rounded-xl border p-4 sm:p-5 space-y-3 ${
-                              isDark
-                                ? "border-white/[0.08]"
-                                : "border-[#E2E8F0] shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+                        <div className="flex items-baseline gap-2">
+                          <span className={`text-2xl font-mono font-semibold tabular-nums tracking-tight ${isDark ? "text-white" : "text-slate-950"}`}>
+                            {qObjDisplay}
+                          </span>
+                          <span className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                            objective
+                          </span>
+                        </div>
+
+                        <div className={`divide-y text-xs ${isDark ? "divide-white/[0.06] border-t border-white/[0.06]" : "divide-slate-100 border-t border-slate-100"}`}>
+                          <div className="py-2 flex items-center justify-between gap-2">
+                            <span className={`font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>Constraints</span>
+                            <span
+                              className={`font-mono tabular-nums ${
+                                qTot > 0 && qSat < qTot
+                                  ? isDark
+                                    ? "text-amber-400"
+                                    : "text-amber-700"
+                                  : isDark
+                                  ? "text-zinc-200"
+                                  : "text-slate-800"
+                              }`}
+                            >
+                              {qSat} / {qTot}
+                            </span>
+                          </div>
+                          <div className="py-2 flex items-center justify-between gap-2">
+                            <span className={`font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>Runtime</span>
+                            <span className={`font-mono tabular-nums ${isDark ? "text-zinc-200" : "text-slate-800"}`}>
+                              {fmtSec(comp?.quantum?.solve_time_ms)}{" "}
+                              <span className={isDark ? "text-zinc-500" : "text-slate-400"}>
+                                · {(execution.numReads ?? 5000).toLocaleString()} reads
+                              </span>
+                            </span>
+                          </div>
+                          <div className="py-2 flex items-center justify-between gap-2">
+                            <span className={`font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>Encoding</span>
+                            <span className={`font-mono tabular-nums ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
+                              λ = {comp?.quantum?.penalty_lambda ?? execution.penaltyWeight ?? penaltyLambda} · {comp?.quantum?.logical_qubits ?? variables.length} qubits
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className={`pt-2 border-t ${isDark ? "border-white/[0.06]" : "border-slate-100"}`}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveCodeFile("solution.py");
+                              handleSelectTab("code");
+                            }}
+                            className={`text-[11px] font-sans transition-colors cursor-pointer ${
+                              isDark ? "text-zinc-400 hover:text-white" : "text-slate-500 hover:text-slate-950"
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-2 text-xs font-medium font-sans text-[#1E293B] dark:text-zinc-300">
-                                <span className="w-2 h-2 rounded-full bg-[#0891B2] shrink-0" />
-                                <span>Classical Exact · Google OR-Tools</span>
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10.5px] font-mono font-semibold border ${
-                                  cNotRun
-                                    ? statusToneBadgeClass("neutral", isDark)
-                                    : isTrivialZero
-                                    ? statusToneBadgeClass("warning", isDark)
-                                    : statusToneBadgeClass(cSideClass.tone, isDark)
-                                }`}
-                              >
-                                {cNotRun ? "NOT RUN" : isTrivialZero ? "UNCONSTRAINED" : cSideClass.label}
-                              </span>
-                            </div>
+                            Open DWave-QUBO code →
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
-                            <div className="flex items-baseline space-x-2.5">
-                              <span className={`text-2xl font-semibold font-mono tracking-tight ${isDark ? "text-zinc-100" : "text-[#1E293B]"}`}>
-                                {cObjDisplay}
-                              </span>
-                              <span className="text-[11px] text-[#64748B] dark:text-zinc-500 font-sans">objective</span>
+                    {cRan && comp && (
+                      <div
+                        className={`rounded-lg border p-4 space-y-4 ${
+                          isDark ? "bg-white/[0.015] border-white/[0.08]" : "bg-white border-slate-200"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className={`text-xs font-sans font-medium ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                              Google OR-Tools
                             </div>
-
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#64748B] dark:text-zinc-400 pt-1">
-                              <span>
-                                Constraints:{" "}
-                                <strong
-                                  className={
-                                    cHasViolation
-                                      ? "text-amber-700 dark:text-amber-400 font-semibold"
-                                      : "text-[#1E293B] dark:text-zinc-200 font-medium"
-                                  }
-                                >
-                                  {cSat !== null ? `${cSat}/${cTot}` : `—/${cTot}`}
-                                </strong>
-                              </span>
-                              <span>
-                                Time:{" "}
-                                <strong className="text-[#1E293B] dark:text-zinc-200 font-medium">
-                                  {fmtMs(comp?.classical?.solve_time_ms)}
-                                </strong>
-                              </span>
+                            <div className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                              CP-SAT Exact Branch-and-Cut
                             </div>
                           </div>
-                        </>
-                      );
-                    })()}
+                          <span className={`inline-flex items-center gap-1.5 text-[11px] font-sans ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${dotForTone(isTrivialZero ? "warning" : cSideClass.tone)}`} />
+                            <span>{isTrivialZero ? "UNCONSTRAINED" : cSideClass.label}</span>
+                          </span>
+                        </div>
+
+                        <div className="flex items-baseline gap-2">
+                          <span className={`text-2xl font-mono font-semibold tabular-nums tracking-tight ${isDark ? "text-white" : "text-slate-950"}`}>
+                            {cObjDisplay}
+                          </span>
+                          <span className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                            objective
+                          </span>
+                        </div>
+
+                        <div className={`divide-y text-xs ${isDark ? "divide-white/[0.06] border-t border-white/[0.06]" : "divide-slate-100 border-t border-slate-100"}`}>
+                          <div className="py-2 flex items-center justify-between gap-2">
+                            <span className={`font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>Constraints</span>
+                            <span
+                              className={`font-mono tabular-nums ${
+                                cSat !== null && cTot > 0 && cSat < cTot
+                                  ? isDark
+                                    ? "text-amber-400"
+                                    : "text-amber-700"
+                                  : isDark
+                                  ? "text-zinc-200"
+                                  : "text-slate-800"
+                              }`}
+                            >
+                              {cSat !== null ? `${cSat} / ${cTot}` : `— / ${cTot}`}
+                            </span>
+                          </div>
+                          <div className="py-2 flex items-center justify-between gap-2">
+                            <span className={`font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>Runtime</span>
+                            <span className={`font-mono tabular-nums ${isDark ? "text-zinc-200" : "text-slate-800"}`}>
+                              {fmtSec(comp.classical.solve_time_ms)}{" "}
+                              <span className={isDark ? "text-zinc-500" : "text-slate-400"}>
+                                · deterministic
+                              </span>
+                            </span>
+                          </div>
+                          <div className="py-2 flex items-center justify-between gap-2">
+                            <span className={`font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>Encoding</span>
+                            <span className={`font-mono ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
+                              Hard constraints · 0 slack
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className={`pt-2 border-t ${isDark ? "border-white/[0.06]" : "border-slate-100"}`}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveCodeFile("ortools_baseline.py");
+                              handleSelectTab("code");
+                            }}
+                            className={`text-[11px] font-sans transition-colors cursor-pointer ${
+                              isDark ? "text-zinc-400 hover:text-white" : "text-slate-500 hover:text-slate-950"
+                            }`}
+                          >
+                            Open Classical-OR Tool code →
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  {/* ── Library reference (only for projects opened from the Problem Library) ── */}
+                  {/* Library Best-Known Reference (hairline row, only for Library-origin problems) */}
                   {libraryReference && (
                     <div
-                      className={`rounded-lg border px-4 py-2.5 text-[12px] font-mono space-y-0.5 ${
-                        isDark ? "border-white/[0.08] text-zinc-400" : "border-slate-200 bg-slate-50 text-slate-600"
+                      className={`py-2.5 border-t border-b flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-mono ${
+                        isDark ? "border-white/[0.08] text-zinc-400" : "border-slate-200 text-slate-600"
                       }`}
                     >
-                      <div>
+                      <span>
                         Library best known:{" "}
-                        <strong className={isDark ? "text-zinc-100" : "text-slate-900"}>{libraryReference.bestKnown.value}</strong>{" "}
-                        ({libraryReference.bestKnown.kind === "published_optimal" ? "published optimal" : "proven optimal"})
-                      </div>
-                      <div>
-                        D-Wave QUBO (simulated annealing): {libQuantumGap ?? "—"}
-                        {libClassicalGap !== null && <span> · OR-Tools: {libClassicalGap}</span>}
-                      </div>
+                        <strong className={isDark ? "text-zinc-100" : "text-slate-900"}>
+                          {libraryReference.bestKnown.value}
+                        </strong>{" "}
+                        <span className={isDark ? "text-zinc-500" : "text-slate-400"}>
+                          ({libraryReference.bestKnown.kind === "published_optimal" ? "published optimal" : "proven optimal"})
+                        </span>
+                      </span>
+                      <span className={isDark ? "text-zinc-400" : "text-slate-600"}>
+                        {libQuantumGap && <>D-Wave: {libQuantumGap}</>}
+                        {libQuantumGap && libClassicalGap && " · "}
+                        {libClassicalGap && <>OR-Tools: {libClassicalGap}</>}
+                      </span>
                     </div>
                   )}
 
-                  {/* ── ZONE 3: UNIFIED DECISION VARIABLES TABLE (ACTIVE FILTER, NO REDUNDANT PILLS) ── */}
-                  <div className="space-y-2.5">
+                  {/* Decision Variables — Unified Hairline Table */}
+                  <section className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-slate-700 dark:text-zinc-300 font-sans">
+                      <span className={`text-xs font-sans font-medium ${isDark ? "text-zinc-200" : "text-slate-900"}`}>
                         Decision Variables
                       </span>
-                      <div className="flex items-center space-x-1 p-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] font-sans text-[11px]">
+                      <div
+                        className={`inline-flex items-center p-0.5 rounded-md border font-sans text-[11px] ${
+                          isDark ? "bg-white/[0.03] border-white/[0.08]" : "bg-slate-100 border-slate-200"
+                        }`}
+                      >
                         <button
                           type="button"
                           onClick={() => setResultVarFilter("active")}
-                          className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                          className={`px-2.5 py-0.5 rounded transition-colors cursor-pointer ${
                             resultVarFilter === "active"
-                              ? "bg-white text-slate-900 font-medium shadow-2xs dark:bg-white/[0.12] dark:text-zinc-100"
-                              : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                              ? isDark
+                                ? "bg-white/[0.12] text-white font-medium"
+                                : "bg-white text-slate-900 font-medium shadow-2xs"
+                              : isDark
+                              ? "text-zinc-400 hover:text-zinc-200"
+                              : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
                           Active ({activeRows.length})
@@ -2871,10 +2883,14 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                         <button
                           type="button"
                           onClick={() => setResultVarFilter("all")}
-                          className={`px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                          className={`px-2.5 py-0.5 rounded transition-colors cursor-pointer ${
                             resultVarFilter === "all"
-                              ? "bg-white text-slate-900 font-medium shadow-2xs dark:bg-white/[0.12] dark:text-zinc-100"
-                              : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                              ? isDark
+                                ? "bg-white/[0.12] text-white font-medium"
+                                : "bg-white text-slate-900 font-medium shadow-2xs"
+                              : isDark
+                              ? "text-zinc-400 hover:text-zinc-200"
+                              : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
                           All ({allRows.length})
@@ -2883,40 +2899,88 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                     </div>
 
                     <div
-                      style={{ backgroundColor: isDark ? "#0C0D11" : "#FFFFFF" }}
-                      className="w-full border border-slate-200 dark:border-white/[0.08] rounded-xl overflow-x-auto custom-scrollbar shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+                      className={`w-full border-t border-b overflow-x-auto custom-scrollbar ${
+                        isDark ? "border-white/[0.08]" : "border-slate-200"
+                      }`}
                     >
                       <table className="w-full text-left border-collapse text-xs">
-                        <thead className="text-slate-600 dark:text-zinc-500 border-b border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-transparent text-[11px] font-sans">
+                        <thead
+                          className={`border-b text-[11px] font-sans ${
+                            isDark ? "border-white/[0.06] text-zinc-500" : "border-slate-200 text-slate-500"
+                          }`}
+                        >
                           <tr>
-                            <th className="py-2.5 px-4 font-medium">Variable</th>
-                            <th className="py-2.5 px-4 font-medium text-right">Quantum (QUBO)</th>
-                            {comp && (
-                              <th className="py-2.5 px-4 font-medium text-right">Classical (OR-Tools)</th>
-                            )}
+                            <th className="py-2 pr-4 font-medium">Variable</th>
+                            {qRan && <th className="py-2 px-4 font-medium text-right">D-Wave QUBO</th>}
+                            {cRan && <th className="py-2 pl-4 font-medium text-right">Google OR-Tools</th>}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05] font-mono">
+                        <tbody className={`divide-y font-mono tabular-nums ${isDark ? "divide-white/[0.05]" : "divide-slate-100"}`}>
                           {displayedRows.length === 0 ? (
                             <tr>
-                              <td colSpan={comp ? 3 : 2} className="py-6 px-4 text-center text-slate-500 dark:text-zinc-500 font-sans">
+                              <td
+                                colSpan={1 + (qRan ? 1 : 0) + (cRan ? 1 : 0)}
+                                className={`py-6 text-center font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}
+                              >
                                 No variables selected in this state.
                               </td>
                             </tr>
                           ) : (
                             displayedRows.map((row) => {
-                              const qActive = row.qVal > 0;
-                              const cActive = row.cVal !== null && row.cVal > 0;
+                              const qActive = qRan && row.qVal > 0;
+                              const cActive = cRan && row.cVal !== null && row.cVal > 0;
+                              const differs = bothRan && qActive !== cActive;
                               return (
-                                <tr key={row.name} className="hover:bg-slate-50 dark:hover:bg-white/[0.02]">
-                                  <td className={`py-2.5 px-4 ${qActive || cActive ? "text-slate-900 dark:text-zinc-100 font-medium" : "text-slate-400 dark:text-zinc-500"}`}>
+                                <tr
+                                  key={row.name}
+                                  className={`transition-colors ${
+                                    isDark ? "hover:bg-white/[0.02]" : "hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <td
+                                    className={`py-2 pr-4 ${
+                                      differs
+                                        ? isDark
+                                          ? "text-amber-300 font-medium"
+                                          : "text-amber-800 font-medium"
+                                        : qActive || cActive
+                                        ? isDark
+                                          ? "text-zinc-100 font-medium"
+                                          : "text-slate-900 font-medium"
+                                        : isDark
+                                        ? "text-zinc-500"
+                                        : "text-slate-400"
+                                    }`}
+                                  >
                                     {row.name}
                                   </td>
-                                  <td className={`py-2.5 px-4 text-right ${qActive ? "text-slate-900 dark:text-zinc-100 font-semibold" : "text-slate-400 dark:text-zinc-600"}`}>
-                                    {row.qVal}
-                                  </td>
-                                  {comp && (
-                                    <td className={`py-2.5 px-4 text-right ${cActive ? "text-slate-900 dark:text-zinc-100 font-semibold" : "text-slate-400 dark:text-zinc-600"}`}>
+                                  {qRan && (
+                                    <td
+                                      className={`py-2 px-4 text-right ${
+                                        qActive
+                                          ? isDark
+                                            ? "text-zinc-100 font-semibold"
+                                            : "text-slate-900 font-semibold"
+                                          : isDark
+                                          ? "text-zinc-600"
+                                          : "text-slate-400"
+                                      }`}
+                                    >
+                                      {row.qVal}
+                                    </td>
+                                  )}
+                                  {cRan && (
+                                    <td
+                                      className={`py-2 pl-4 text-right ${
+                                        cActive
+                                          ? isDark
+                                            ? "text-zinc-100 font-semibold"
+                                            : "text-slate-900 font-semibold"
+                                          : isDark
+                                          ? "text-zinc-600"
+                                          : "text-slate-400"
+                                      }`}
+                                    >
                                       {row.cVal}
                                     </td>
                                   )}
@@ -2927,7 +2991,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                         </tbody>
                       </table>
                     </div>
-                  </div>
+                  </section>
                 </>
               );
             })()}
