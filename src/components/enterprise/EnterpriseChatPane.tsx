@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { EnterpriseChatMessage } from "./types";
 import { classifyOverallExecution } from "./adapters";
+import { ModelAuditCard } from "./ModelAuditCard";
+import type { ComputedModelAudit } from "./modelAudit";
 
 interface EnterpriseChatPaneProps {
   isDark: boolean;
@@ -37,6 +39,9 @@ interface EnterpriseChatPaneProps {
   canRunOrtools?: boolean;
   onOpenProblemVault?: () => void;
   onNewProject?: () => void;
+  modelAudit?: ComputedModelAudit | null;
+  onConfirmAudit?: () => void;
+  onAuditCorrection?: (note: string) => void;
 }
 
 export function EnterpriseChatPane({
@@ -60,6 +65,9 @@ export function EnterpriseChatPane({
   canRunOrtools = false,
   onOpenProblemVault,
   onNewProject,
+  modelAudit = null,
+  onConfirmAudit,
+  onAuditCorrection,
 }: EnterpriseChatPaneProps) {
   const [inputText, setInputText] = useState("");
   const [expandedStepsMap, setExpandedStepsMap] = useState<Record<string, boolean>>({});
@@ -81,13 +89,18 @@ export function EnterpriseChatPane({
     return () => document.removeEventListener("click", handleOutside);
   }, [openExecMenuMsgId]);
 
+  const prevMsgCountRef = useRef<number>(messages.length);
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, isStreaming]);
+    const grew = messages.length > prevMsgCountRef.current;
+    prevMsgCountRef.current = messages.length;
+    if (grew || isStreaming) {
+      scrollToBottom();
+    }
+  }, [messages.length, isStreaming]);
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -434,6 +447,27 @@ export function EnterpriseChatPane({
                       </div>
                     )}
 
+                    {/* ── NATURAL-LANGUAGE MODEL AUDIT CARD (post-compile, pre-execute on latest assistant turn) ── */}
+                    {isLatestAssistant &&
+                      !hasRealExecution &&
+                      !msg.isStreaming &&
+                      msg.compiledSummary &&
+                      modelAudit &&
+                      modelAudit.lines.length > 0 &&
+                      onConfirmAudit && (
+                        <ModelAuditCard
+                          isDark={isDark}
+                          promptText={modelAudit.promptText}
+                          lines={modelAudit.lines}
+                          flags={modelAudit.flags}
+                          fidelity={modelAudit.fidelity}
+                          confirmedAt={modelAudit.confirmedAt}
+                          isBusy={isExecuting || isStreaming}
+                          onConfirm={onConfirmAudit}
+                          onRequestCorrection={onAuditCorrection}
+                        />
+                      )}
+
                     {/* ── EXECUTIVE SOLUTION CARD (3-Color Option A: Green=Optimal, Amber=Feasible w/ gap or Non-Optimal, Red=Error/Failed) ── */}
                     {hasRealExecution && msg.executionResult && (() => {
                       const cmp = msg.executionResult.solver_comparison;
@@ -610,20 +644,45 @@ export function EnterpriseChatPane({
                                 </span>
                               )}
 
-                              {onOpenVisualPlan && (
-                                <button
-                                  type="button"
-                                  onClick={onOpenVisualPlan}
-                                  className={`inline-flex items-center gap-1 font-medium transition-colors cursor-pointer ${
-                                    isDark
-                                      ? "text-emerald-400 hover:text-emerald-300"
-                                      : "text-emerald-700 hover:text-emerald-900"
-                                  }`}
-                                >
-                                  <span>Open Visual Plan</span>
-                                  <ArrowRight className="w-3 h-3" />
-                                </button>
-                              )}
+                              <div className="flex items-center gap-3">
+                                {isLatestAssistant && modelAudit && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 text-[10.5px] ${
+                                      modelAudit.confirmedAt
+                                        ? isDark
+                                          ? "text-emerald-400/90"
+                                          : "text-emerald-700"
+                                        : isDark
+                                        ? "text-zinc-500"
+                                        : "text-slate-400"
+                                    }`}
+                                  >
+                                    {modelAudit.confirmedAt ? (
+                                      <>
+                                        <CheckCircle2 className="w-3 h-3" />
+                                        <span>Model reviewed</span>
+                                      </>
+                                    ) : (
+                                      <span>Model not reviewed</span>
+                                    )}
+                                  </span>
+                                )}
+
+                                {onOpenVisualPlan && (
+                                  <button
+                                    type="button"
+                                    onClick={onOpenVisualPlan}
+                                    className={`inline-flex items-center gap-1 font-medium transition-colors cursor-pointer ${
+                                      isDark
+                                        ? "text-emerald-400 hover:text-emerald-300"
+                                        : "text-emerald-700 hover:text-emerald-900"
+                                    }`}
+                                  >
+                                    <span>Open Visual Plan</span>
+                                    <ArrowRight className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
 
                             {isDecisionsExpanded && activeVars.length > 0 && (

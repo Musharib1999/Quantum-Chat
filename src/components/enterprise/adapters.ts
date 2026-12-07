@@ -384,6 +384,7 @@ export function runFromWorkspace(args: {
   runtimeMs: number | null;
   changesSummary: string;
   workspace: WorkspaceState;
+  auditConfirmedAt?: number | null;
 }): ExecutionRun {
   const { workspace } = args;
   return {
@@ -400,6 +401,7 @@ export function runFromWorkspace(args: {
     solution: workspace.execution?.solution ?? {},
     activeSelections: workspace.execution?.selectedVariables ?? [],
     changesSummary: args.changesSummary,
+    auditConfirmedAt: args.auditConfirmedAt ?? null,
     snapshot: workspace,
   };
 }

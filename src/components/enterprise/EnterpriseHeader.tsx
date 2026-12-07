@@ -260,34 +260,60 @@ export function EnterpriseHeader({
           </span>
         )}
 
-        {/* Primary Action Split Button (Exact IDE Run Circuit Style) / Active Stop Button */}
+        {/* Primary Action Split Button / Unified Live Execution Pill */}
         {isSolving && onStopSolving ? (
-          <div className="flex items-center space-x-2.5">
-            {activityLabel && (
+          <div
+            className={`relative inline-flex items-stretch rounded-md border overflow-hidden transition-colors ${
+              isDark
+                ? "bg-white/[0.04] border-white/[0.12] text-zinc-100"
+                : "bg-slate-100/90 border-slate-200 text-slate-900"
+            }`}
+          >
+            {/* Subtle 1px live pulse bar along the bottom edge */}
+            <span
+              className={`pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] animate-pulse bg-gradient-to-r from-transparent ${
+                isDark ? "via-emerald-400/70" : "via-emerald-600/60"
+              } to-transparent`}
+              aria-hidden="true"
+            />
+
+            {/* Left: live pulsing dot + sans status label + tabular timer */}
+            <div className="flex items-center gap-2 px-3 py-1.5 text-xs">
+              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+              </span>
+              <span className="font-sans font-medium tracking-tight">
+                {activityLabel || "Running"}
+              </span>
               <span
-                className={`hidden sm:inline-flex items-center gap-1.5 text-xs font-mono tabular-nums ${
-                  isDark ? "text-sky-400/90" : "text-[#2E65BF]"
+                className={`hidden sm:inline font-mono text-[11px] tabular-nums ${
+                  isDark ? "text-zinc-500" : "text-slate-500"
                 }`}
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse shrink-0" />
-                <span>{activityLabel}</span>
-                <span className={isDark ? "text-zinc-500" : "text-slate-400"}>·</span>
-                <span className={isDark ? "text-zinc-400" : "text-slate-600"}>
-                  {elapsedSec.toFixed(1)}s
-                </span>
+                {elapsedSec.toFixed(1)}s
               </span>
-            )}
+            </div>
+
+            {/* Hairline divider */}
+            <span
+              className={`w-px shrink-0 ${isDark ? "bg-white/[0.10]" : "bg-slate-200"}`}
+              aria-hidden="true"
+            />
+
+            {/* Right: integrated Stop square control (neutral at rest, rose on hover) */}
             <button
               type="button"
               onClick={onStopSolving}
-              className={`px-3.5 py-1.5 rounded-md text-xs font-mono font-semibold transition-colors border cursor-pointer ${
+              aria-label="Stop execution"
+              title="Stop execution"
+              className={`px-2.5 py-1.5 flex items-center justify-center transition-colors duration-150 cursor-pointer ${
                 isDark
-                  ? "bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/35 text-rose-300"
-                  : "bg-rose-50 hover:bg-rose-100 border-rose-300 text-rose-700"
+                  ? "text-zinc-400 hover:text-rose-400 hover:bg-rose-500/15"
+                  : "text-slate-500 hover:text-rose-600 hover:bg-rose-500/10"
               }`}
-              title="Stop active solver run"
             >
-              Stop
+              <Square className="w-2.5 h-2.5 fill-current" />
             </button>
           </div>
         ) : (
@@ -466,36 +492,31 @@ export function EnterpriseHeader({
           </div>
         )}
 
-        <div className={`h-4 w-[1px] shrink-0 ${isDark ? "bg-zinc-700/50" : "bg-slate-200"}`} />
-
         {/* User / Session Badge & Logout Dropdown */}
         {isAuthenticated ? (
           <div className="relative" ref={userMenuRef}>
             <button
               onClick={() => setIsUserMenuOpen((prev) => !prev)}
-              className={`flex items-center space-x-2 px-2.5 py-1.25 rounded-md text-xs transition-colors border cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-xs transition-colors cursor-pointer ${
                 isDark
-                  ? "bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.08] text-zinc-200 hover:text-white"
-                  : "bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800"
+                  ? "hover:bg-white/[0.06] text-zinc-300 hover:text-white"
+                  : "hover:bg-slate-100 text-slate-700 hover:text-slate-950"
               }`}
               title="Account menu"
             >
               <div
-                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold uppercase shrink-0 border ${
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-[10.5px] font-semibold uppercase shrink-0 border ${
                   isDark
-                    ? "bg-zinc-800 border-white/10 text-zinc-200"
-                    : "bg-slate-200 border-slate-300 text-slate-700"
+                    ? "bg-white/[0.08] border-white/[0.12] text-zinc-100"
+                    : "bg-slate-200 border-slate-300 text-slate-800"
                 }`}
               >
                 {user?.name?.[0] || user?.email?.[0] || "U"}
               </div>
-              <span className="hidden sm:inline max-w-[80px] truncate text-[11px] font-medium font-mono">
-                {user?.name || user?.email?.split("@")[0]}
-              </span>
               <ChevronDown
-                className={`w-3 h-3 text-zinc-400 transition-transform ${
-                  isUserMenuOpen ? "rotate-180 text-zinc-200" : ""
-                }`}
+                className={`w-3 h-3 transition-transform ${
+                  isDark ? "text-zinc-500" : "text-slate-400"
+                } ${isUserMenuOpen ? "rotate-180" : ""}`}
               />
             </button>
 

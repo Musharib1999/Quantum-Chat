@@ -38,6 +38,8 @@ import { LatexMath } from "../optimization/LatexMath";
 import IdeMarkdownRenderer from "../IdeMarkdownRenderer";
 import { VisualPlanView } from "./VisualPlanView";
 import { HistoryView } from "./HistoryView";
+import { ModelAuditCard } from "./ModelAuditCard";
+import type { ComputedModelAudit } from "./modelAudit";
 import {
   MathematicalModel,
   OptimizationVariable,
@@ -110,6 +112,9 @@ export interface EnterpriseWorkbenchProps {
   terminalLogs?: string[];
   onUpdateTerminalLogs?: (updater: (prev: string[]) => string[]) => void;
   requestedTab?: { tab: WorkbenchTab; seq: number } | null;
+  modelAudit?: ComputedModelAudit | null;
+  onConfirmAudit?: () => void;
+  onAuditCorrection?: (note: string) => void;
 }
 
 const AVAILABLE_SOLVERS: Array<{
@@ -283,6 +288,9 @@ export function EnterpriseWorkbench({
   terminalLogs: externalTerminalLogs,
   onUpdateTerminalLogs,
   requestedTab = null,
+  modelAudit = null,
+  onConfirmAudit,
+  onAuditCorrection,
 }: EnterpriseWorkbenchProps) {
   const [activeTab, setActiveTab] = useState<WorkbenchTab>(requestedTab?.tab ?? "code");
   const [showQuboDrawer, setShowQuboDrawer] = useState<boolean>(false);
@@ -894,8 +902,8 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
             isDark ? "border-white/[0.08]" : "border-slate-200"
           }`}
         >
-        {/* Workflow Tabs: Model | Code | Solver | Feasibility | Results | Visual | History */}
-        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar h-full min-w-0 flex-1">
+        {/* Workflow Tabs: Model  Code  Solver  Feasibility  Results  Visual  History */}
+        <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar h-full min-w-0 flex-1 px-1">
           {(
             [
               { id: "model", label: "Model" },
@@ -910,37 +918,33 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                 badge: executionHistory.length > 0 ? String(executionHistory.length) : undefined,
               },
             ] as Array<{ id: WorkbenchTab; label: string; badge?: string }>
-          ).map((tab, idx) => (
-            <React.Fragment key={tab.id}>
-              {idx > 0 && (
-                <span className={`h-3 w-px shrink-0 select-none ${isDark ? "bg-white/[0.08]" : "bg-[#E2E8F0]"}`} />
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => handleSelectTab(tab.id)}
+              className={`h-full px-1 transition-colors duration-150 flex items-center space-x-1.5 shrink-0 cursor-pointer border-b-2 -mb-px font-sans text-xs ${
+                activeTab === tab.id
+                  ? isDark
+                    ? "border-white text-white font-medium"
+                    : "border-slate-900 text-slate-950 font-medium"
+                  : isDark
+                  ? "border-transparent text-zinc-500 hover:text-zinc-200"
+                  : "border-transparent text-slate-500 hover:text-slate-900"
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.badge && (
+                <span
+                  className={`text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
+                    isDark
+                      ? "bg-white/[0.06] text-zinc-400"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {tab.badge}
+                </span>
               )}
-              <button
-                onClick={() => handleSelectTab(tab.id)}
-                className={`h-full px-2 sm:px-2.5 transition-colors flex items-center space-x-1.5 shrink-0 cursor-pointer border-b-2 -mb-px ${
-                  activeTab === tab.id
-                    ? isDark
-                      ? "border-sky-400 text-sky-300 font-semibold"
-                      : "border-[#4F46E5] bg-[#EEF2FF] text-[#3730A3] font-semibold"
-                    : isDark
-                    ? "border-transparent text-zinc-400 hover:text-zinc-200"
-                    : "border-transparent text-[#64748B] hover:text-[#1E293B] hover:bg-[#F1F5F9]/70"
-                }`}
-              >
-                <span>{tab.label}</span>
-                {tab.badge && (
-                  <span
-                    className={`text-[9.5px] px-1.5 py-0.2 rounded-full border ${
-                      isDark
-                        ? "bg-white/[0.06] text-zinc-300 border-white/[0.12]"
-                        : "bg-slate-100 text-slate-600 border-slate-200"
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            </React.Fragment>
+            </button>
           ))}
         </div>
       </div>
@@ -971,6 +975,8 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
             penaltyLambda={penaltyLambda}
             onReSolve={onReSolve}
             isSolving={isSolving}
+            auditConfirmedAt={modelAudit?.confirmedAt ?? null}
+            auditWarnCount={modelAudit ? modelAudit.flags.filter((f) => f.severity === "warn").length : 0}
           />
         )}
 
@@ -990,59 +996,83 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
         {/* TAB 1: MODEL                                                                     */}
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
         {activeTab === "model" && (
-          <div className="space-y-6">
-            {/* Mathematical Model */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-xs font-mono">
-                  <span className="text-zinc-400">Penalty (λ):</span>
-                  <input
-                    type="number"
-                    min="0.1"
-                    step="0.5"
-                    value={penaltyLambda}
-                    onChange={(e) => handleInlinePenaltyChange(parseFloat(e.target.value) || 1.0)}
-                    className={`w-20 px-2.5 py-1 text-xs font-mono rounded-lg border outline-none font-semibold transition-colors ${
-                      isDark
-                        ? "bg-[#13141A] border-white/[0.1] text-zinc-100 focus:border-sky-400"
-                        : "bg-white border-slate-300 text-slate-900 focus:border-sky-500 shadow-xs"
-                    }`}
-                    title="Constraint penalty stiffness multiplier (λ)"
-                  />
+          <div className="space-y-7 max-w-4xl">
+            {/* Natural-Language Model Audit (hairline status row, expands cleanly) */}
+            {modelAudit && modelAudit.lines.length > 0 && onConfirmAudit && (
+              <ModelAuditCard
+                isDark={isDark}
+                promptText={modelAudit.promptText}
+                lines={modelAudit.lines}
+                flags={modelAudit.flags}
+                fidelity={modelAudit.fidelity}
+                confirmedAt={modelAudit.confirmedAt}
+                isBusy={isSolving}
+                onConfirm={onConfirmAudit}
+                onRequestCorrection={onAuditCorrection}
+                compact
+              />
+            )}
+
+            {/* Objective & QUBO Hamiltonian */}
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-baseline gap-2.5">
+                  <h3 className={`text-xs font-sans font-medium ${isDark ? "text-zinc-200" : "text-slate-900"}`}>
+                    Objective
+                  </h3>
+                  {objectiveTermCount > 0 && (
+                    <span className={`text-[11px] font-mono tabular-nums ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                      {variables.length} binary vars · {objectiveTermCount} terms
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 text-xs">
+                  <label className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+                    <span className={isDark ? "text-zinc-500" : "text-slate-500"}>QUBO λ</span>
+                    <input
+                      type="number"
+                      min="0.1"
+                      step="0.5"
+                      value={penaltyLambda}
+                      onChange={(e) => handleInlinePenaltyChange(parseFloat(e.target.value) || 1.0)}
+                      className={`w-16 px-2 py-0.5 text-xs font-mono tabular-nums rounded-md border outline-none transition-colors ${
+                        isDark
+                          ? "bg-transparent border-white/[0.10] text-zinc-100 focus:border-white/[0.30]"
+                          : "bg-white border-slate-300 text-slate-900 focus:border-slate-500"
+                      }`}
+                      title="Constraint penalty stiffness multiplier (λ)"
+                    />
+                  </label>
                   {qMatrix && qMatrix.penaltyWeight !== null && penaltyLambda !== qMatrix.penaltyWeight && (
                     <button
                       type="button"
                       onClick={onReSolve}
                       disabled={isSolving}
-                      className="flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-mono bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition-all cursor-pointer active:scale-95"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-sans font-medium transition-colors cursor-pointer disabled:opacity-40 ${
+                        isDark
+                          ? "bg-white text-zinc-950 hover:bg-zinc-200"
+                          : "bg-slate-900 text-white hover:bg-slate-800"
+                      }`}
                       title="Apply modified penalty to recompile QUBO model"
                     >
-                      <RotateCw className={`w-3 h-3 text-sky-400 ${isSolving ? "animate-spin" : ""}`} />
-                      <span>{isSolving ? "Recompiling..." : "Apply & Recompile"}</span>
+                      <RotateCw className={`w-3 h-3 ${isSolving ? "animate-spin" : ""}`} />
+                      <span>{isSolving ? "Recompiling…" : "Recompile"}</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Rendered KaTeX Mathematical Model & QUBO Hamiltonian */}
+              {/* Single quiet focal block for KaTeX Objective & QUBO Hamiltonian */}
               {renderedObjectiveLatex ? (
                 <div
-                  style={{
-                    backgroundColor: isDark ? "#13141A" : "#F8FAFC",
-                  }}
-                  className={`p-4 rounded-xl border space-y-3 ${
-                    isDark ? "border-white/[0.08]" : "border-slate-200"
+                  className={`px-4 py-3.5 rounded-lg border space-y-3 ${
+                    isDark
+                      ? "bg-white/[0.015] border-white/[0.08]"
+                      : "bg-slate-50/60 border-slate-200"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[10.5px] font-mono text-zinc-500">
-                    <span>Objective &amp; QUBO Hamiltonian</span>
-                    {objectiveTermCount > 0 && (
-                      <span>
-                        {variables.length} binary vars · {objectiveTermCount} objective terms
-                      </span>
-                    )}
-                  </div>
-                  <div className="w-full overflow-x-auto custom-scrollbar pb-1">
+                  <div className="w-full overflow-x-auto custom-scrollbar pb-0.5">
                     <LatexMath
                       math={renderedObjectiveLatex}
                       inline={false}
@@ -1053,60 +1083,70 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                   {renderedHamiltonianLatex && (
                     <div
                       className={`pt-2.5 border-t w-full overflow-x-auto custom-scrollbar ${
-                        isDark ? "border-white/[0.06]" : "border-slate-200"
+                        isDark ? "border-white/[0.06]" : "border-slate-200/80"
                       }`}
                     >
                       <LatexMath
                         math={renderedHamiltonianLatex}
                         inline={false}
                         isDark={isDark}
-                        className="text-left text-xs opacity-90"
+                        className="text-left text-xs opacity-85"
                       />
                     </div>
                   )}
                 </div>
               ) : (
                 <div
-                  style={{
-                    backgroundColor: isDark ? "#13141A" : "#F8FAFC",
-                  }}
-                  className={`p-6 rounded-xl border border-dashed text-center text-xs text-zinc-500 ${
-                    isDark ? "border-white/[0.1]" : "border-slate-300"
+                  className={`py-8 rounded-lg border border-dashed text-center text-xs font-sans ${
+                    isDark ? "border-white/[0.08] text-zinc-500" : "border-slate-200 text-slate-400"
                   }`}
                 >
                   No model formulated yet.
                 </div>
               )}
-            </div>
+            </section>
 
-            {/* Active Constraints List */}
+            {/* Constraints — Unified hairline-divided list (no boxed cards) */}
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs font-mono">
-                <span className="text-zinc-400">
-                  Constraints ({mathModel?.constraints?.length || 0})
-                </span>
+              <div className="flex items-center justify-between">
+                <div className="flex items-baseline gap-2">
+                  <h3 className={`text-xs font-sans font-medium ${isDark ? "text-zinc-200" : "text-slate-900"}`}>
+                    Constraints
+                  </h3>
+                  <span className={`text-[11px] font-mono tabular-nums ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                    {mathModel?.constraints?.length || 0}
+                  </span>
+                </div>
                 <button
+                  type="button"
                   onClick={() => setShowAddConstraint((prev) => !prev)}
-                  className="flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-xs font-mono border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 transition-all cursor-pointer"
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-sans transition-colors cursor-pointer ${
+                    isDark
+                      ? "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+                      : "text-slate-600 hover:text-slate-950 hover:bg-slate-100"
+                  }`}
                 >
-                  <Plus className="w-3.5 h-3.5 text-sky-400" />
+                  <Plus className="w-3.5 h-3.5" />
                   <span>Add constraint</span>
                 </button>
               </div>
 
                 {mathModel?.constraints?.length === 0 ? (
                   <div
-                    style={{
-                      backgroundColor: isDark ? "#13141A" : "#F8FAFC",
-                    }}
-                    className={`p-4 rounded-xl border border-dashed text-center text-xs text-zinc-500 ${
-                      isDark ? "border-white/[0.08]" : "border-slate-200"
+                    className={`py-6 border-t border-b text-center text-xs font-sans ${
+                      isDark ? "border-white/[0.08] text-zinc-500" : "border-slate-200 text-slate-400"
                     }`}
                   >
                     No constraints defined.
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <div
+                    className={`border-t border-b divide-y ${
+                      isDark
+                        ? "border-white/[0.08] divide-white/[0.06]"
+                        : "border-slate-200 divide-slate-100"
+                    }`}
+                  >
                     {(showAllConstraints
                       ? mathModel?.constraints || []
                       : (mathModel?.constraints || []).slice(0, 30)
@@ -1116,28 +1156,31 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                       return (
                         <div
                           key={c.id}
-                          style={{
-                            backgroundColor: isDark ? "#13141A" : "#FFFFFF",
-                          }}
-                          className={`p-3 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs font-mono ${
-                            isDark ? "border-white/[0.08] hover:border-white/[0.14]" : "border-slate-200"
+                          className={`py-2.5 px-2 -mx-2 rounded-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs transition-colors duration-100 ${
+                            isDark ? "hover:bg-white/[0.025]" : "hover:bg-slate-50/80"
                           }`}
                         >
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <span className={`font-semibold text-[11px] block truncate ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <span
+                              className={`font-mono text-[11px] block truncate ${
+                                isDark ? "text-zinc-500" : "text-slate-500"
+                              }`}
+                            >
                               {c.name}
                             </span>
-                            <div className="w-full overflow-x-auto custom-scrollbar text-zinc-200">
+                            <div className="w-full overflow-x-auto custom-scrollbar">
                               {lhsLatex ? (
                                 <LatexMath math={lhsLatex} inline={true} isDark={isDark} className="text-xs" />
                               ) : (
-                                <span className="text-zinc-400 text-[11px]">{c.leftExpr}</span>
+                                <span className={`font-mono text-[11px] ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
+                                  {c.leftExpr}
+                                </span>
                               )}
                             </div>
                           </div>
 
-                          <div className="flex items-center space-x-2 shrink-0">
-                            <span className={`font-semibold text-sm ${isDark ? "text-zinc-300" : "text-slate-700"}`}>
+                          <div className="flex items-center gap-2 shrink-0 font-mono">
+                            <span className={`text-xs ${isDark ? "text-zinc-500" : "text-slate-400"}`}>
                               {opSymbol}
                             </span>
                             <input
@@ -1153,15 +1196,20 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                                   ),
                                 }));
                               }}
-                              className={`w-20 px-2 py-1 text-xs font-mono rounded border outline-none font-semibold ${
+                              className={`w-16 px-2 py-0.5 text-xs font-mono tabular-nums rounded-md border outline-none transition-colors ${
                                 isDark
-                                  ? "bg-[#090A0D] border-white/[0.1] text-zinc-100"
-                                  : "bg-white border-slate-300 text-slate-900"
+                                  ? "bg-transparent border-white/[0.10] text-zinc-100 focus:border-white/[0.30]"
+                                  : "bg-white border-slate-300 text-slate-900 focus:border-slate-500"
                               }`}
                             />
                             <button
+                              type="button"
                               onClick={() => handleDeleteConstraint(c.id)}
-                              className="p-1 rounded text-zinc-500 hover:text-rose-400 transition-colors cursor-pointer"
+                              className={`p-1 rounded transition-colors cursor-pointer ${
+                                isDark
+                                  ? "text-zinc-600 hover:text-rose-400"
+                                  : "text-slate-400 hover:text-rose-600"
+                              }`}
                               title="Remove constraint"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1172,19 +1220,21 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                     })}
 
                     {(mathModel?.constraints?.length || 0) > 30 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAllConstraints((prev) => !prev)}
-                        className={`w-full py-2 rounded-lg border text-[11px] font-mono transition-colors cursor-pointer ${
-                          isDark
-                            ? "bg-white/[0.03] hover:bg-white/[0.06] border-white/[0.08] text-zinc-400 hover:text-zinc-200"
-                            : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        {showAllConstraints
-                          ? "Show fewer constraints"
-                          : `Show all ${mathModel?.constraints?.length} constraints`}
-                      </button>
+                      <div className="py-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setShowAllConstraints((prev) => !prev)}
+                          className={`text-xs font-sans transition-colors cursor-pointer ${
+                            isDark
+                              ? "text-zinc-400 hover:text-zinc-100"
+                              : "text-slate-500 hover:text-slate-900"
+                          }`}
+                        >
+                          {showAllConstraints
+                            ? "Show fewer constraints"
+                            : `Show all ${mathModel?.constraints?.length} constraints`}
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}
@@ -1814,8 +1864,23 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
         {activeTab === "solver" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-mono font-semibold text-slate-900 dark:text-zinc-200">
-                Parallel Quantum vs. Classical Solver Benchmark
+              <h3 className="text-xs font-sans font-medium text-slate-900 dark:text-zinc-200">
+                {(() => {
+                  const cmp = execution?.solverComparison;
+                  if (!cmp) return "Solver Execution & Benchmark";
+                  const qRan =
+                    cmp.quantum.status !== "NOT_RUN" &&
+                    cmp.quantum.status !== "SKIPPED" &&
+                    (cmp.quantum.objective_value !== null || cmp.quantum.solve_time_ms !== null);
+                  const cRan =
+                    cmp.classical.status !== "NOT_RUN" &&
+                    cmp.classical.status !== "SKIPPED" &&
+                    (cmp.classical.objective_value !== null || cmp.classical.solve_time_ms !== null);
+                  if (qRan && cRan) return "D-Wave QUBO vs. Google OR-Tools Benchmark";
+                  if (qRan) return "D-Wave QUBO Execution";
+                  if (cRan) return "Google OR-Tools CP-SAT Execution";
+                  return "Solver Execution & Benchmark";
+                })()}
               </h3>
               {execution?.solverComparison?.verdict_badge && (
                 <span className="text-[11px] font-mono px-2.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/[0.14] text-slate-900 dark:text-zinc-100 font-semibold">
@@ -2055,7 +2120,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                 }}
                 className="p-6 rounded-xl border border-dashed border-slate-300 dark:border-white/[0.1] text-center text-xs text-slate-500 dark:text-zinc-500"
               >
-                Run a problem in Copilot or click &quot;Recompile &amp; Solve&quot; to generate the parallel D-Wave QUBO vs. Google OR-Tools CP-SAT benchmark.
+                Run D-Wave QUBO, Google OR-Tools, or both in parallel from the top bar to view solver metrics and benchmarks.
               </div>
             )}
           </div>

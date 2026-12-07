@@ -385,6 +385,19 @@ export function HistoryView({
                       <span>Converged</span>
                     </span>
                   )}
+                  {run.auditConfirmedAt && (
+                    <span
+                      className={`inline-flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded border ${
+                        isDark
+                          ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                          : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                      }`}
+                      title={`Model audit confirmed at ${new Date(run.auditConfirmedAt).toLocaleString()}`}
+                    >
+                      <CheckCircle2 className="w-2.5 h-2.5" />
+                      <span>Model reviewed</span>
+                    </span>
+                  )}
                   <span className={`text-[10.5px] ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
                     {run.timestamp}
                   </span>

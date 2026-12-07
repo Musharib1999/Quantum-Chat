@@ -57,6 +57,14 @@ import {
   evaluateConstraintsForSolution,
   classifyOverallExecution,
 } from "@/components/enterprise/adapters";
+import {
+  describeModel,
+  computeAuditFlags,
+  computeDataFidelity,
+  hashModel,
+  hashPrompt,
+  type ComputedModelAudit,
+} from "@/components/enterprise/modelAudit";
 
 const STORAGE_KEY = "qg_enterprise_studio_v1";
 
@@ -1104,6 +1112,103 @@ export default function EnterpriseStudioPage() {
 
   const ws = currentProject.workspace;
 
+  const currentModelAudit = useMemo<ComputedModelAudit | null>(() => {
+    const hasModel =
+      Boolean(ws.mathModel.objectiveExpr?.trim()) ||
+      ws.mathModel.constraints.length > 0 ||
+      ws.variables.length > 0;
+    if (!hasModel) return null;
+
+    const promptText = currentProject.lastProblemText || "";
+    const promptHash = hashPrompt(promptText);
+    const modelHash = hashModel(ws.mathModel, ws.variables);
+    const lines = describeModel(ws.mathModel, ws.variables, currentProject.lastCompiledSpec, promptText);
+    const fidelity = computeDataFidelity(promptText, ws.mathModel, ws.variables, currentProject.lastCompiledSpec);
+    const flags = computeAuditFlags(promptText, ws.mathModel, ws.variables, currentProject.lastCompiledSpec, fidelity);
+    const stored = currentProject.audit;
+    const isStillValid =
+      Boolean(stored?.confirmedAt) &&
+      stored?.promptHash === promptHash &&
+      stored?.modelHash === modelHash;
+
+    return {
+      promptText,
+      lines,
+      flags,
+      fidelity,
+      confirmedAt: isStillValid ? stored!.confirmedAt : null,
+      promptHash,
+      modelHash,
+    };
+  }, [
+    ws.mathModel,
+    ws.variables,
+    currentProject.lastProblemText,
+    currentProject.lastCompiledSpec,
+    currentProject.audit,
+  ]);
+
+  const handleConfirmAudit = () => {
+    if (!currentModelAudit) return;
+    const now = Date.now();
+    setProjects((prev) =>
+      prev.map((proj) =>
+        proj.id === activeProjectId
+          ? {
+              ...proj,
+              updatedAt: now,
+              audit: {
+                confirmedAt: now,
+                promptHash: currentModelAudit.promptHash,
+                modelHash: currentModelAudit.modelHash,
+                flags: currentModelAudit.flags,
+              },
+            }
+          : proj
+      )
+    );
+    showToast("Model audit confirmed.", "success");
+  };
+
+  const handleAuditCorrection = async (note: string) => {
+    if (isDemoUser) {
+      showToast("Demo mode is view-only. Recompiling with corrections is disabled in preview accounts.", "info");
+      return;
+    }
+    const cleanNote = note.trim();
+    if (!cleanNote || compileInFlightRef.current || scriptInFlightRef.current) return;
+
+    const basePrompt = (currentProject.lastProblemText || "").trim();
+    const updatedPrompt = basePrompt
+      ? `${basePrompt}\n\nCorrection: ${cleanNote}`
+      : cleanNote;
+
+    setProjects((prev) =>
+      prev.map((proj) =>
+        proj.id === activeProjectId
+          ? {
+              ...proj,
+              updatedAt: Date.now(),
+              lastProblemText: updatedPrompt,
+              lastCompiledPrompt: "",
+              lastCompiledSpec: null,
+              audit: null,
+            }
+          : proj
+      )
+    );
+
+    compileInFlightRef.current = true;
+    setIsSolving(true);
+    try {
+      showToast("Recompiling model with your correction...", "info");
+      await handleSendMessage(updatedPrompt, undefined, { skipUserBubble: true });
+    } finally {
+      setIsSolving(false);
+      compileInFlightRef.current = false;
+    }
+  };
+
   const resolvedOrtoolsCode = useMemo(() => {
     const existing =
       ws.ortoolsCode ||
@@ -1445,6 +1550,13 @@ export default function EnterpriseStudioPage() {
             execution: nextExecution,
           };
 
+          const currentAuditConfirmedAt =
+            proj.audit?.confirmedAt &&
+            proj.audit.promptHash === hashPrompt(proj.lastProblemText || "") &&
+            proj.audit.modelHash === hashModel(nextWorkspace.mathModel, nextWorkspace.variables)
+              ? proj.audit.confirmedAt
+              : null;
+
           const execRun = runFromWorkspace({
             id: `exec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             runNumber: proj.runs.length + 1,
@@ -1457,6 +1569,7 @@ export default function EnterpriseStudioPage() {
             changesSummary:
               solverComparison.verdict_badge ||
               `Executed solvers (λ = ${prev.penaltyLambda})`,
+            auditConfirmedAt: currentAuditConfirmedAt,
           });
 
           return {
@@ -1528,7 +1641,7 @@ export default function EnterpriseStudioPage() {
           : activeSolverMode === "dwave"
           ? "Annealing"
           : activeSolverMode === "parallel"
-          ? "Simulating"
+          ? "Solving"
           : "Solving";
       return {
         headerActivityStatus: "running",
@@ -1689,6 +1802,9 @@ export default function EnterpriseStudioPage() {
               canRunOrtools={!isDemoUser && canRunOrtools}
               onOpenProblemVault={() => setSurfaceMode("library")}
               onNewProject={handleNewProject}
+              modelAudit={currentModelAudit}
+              onConfirmAudit={handleConfirmAudit}
+              onAuditCorrection={handleAuditCorrection}
             />
           </div>
         </div>
@@ -1851,6 +1967,9 @@ export default function EnterpriseStudioPage() {
                 }))
               }
               requestedTab={requestedWorkbenchTab}
+              modelAudit={currentModelAudit}
+              onConfirmAudit={handleConfirmAudit}
+              onAuditCorrection={handleAuditCorrection}
             />
           </div>
         )}

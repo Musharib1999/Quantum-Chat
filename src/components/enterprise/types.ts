@@ -134,8 +134,25 @@ export interface ExecutionRun {
   solution: Record<string, number>;
   activeSelections: string[];
   changesSummary?: string;
+  /** Epoch ms when the user confirmed the Natural-Language Model Audit for this run's model. */
+  auditConfirmedAt?: number | null;
   /** Full workspace at the end of this run so selecting it restores every tab. */
   snapshot: WorkspaceState;
+}
+
+export interface ModelAuditFlag {
+  id: string;
+  severity: "info" | "warn";
+  kind: "missing_in_model" | "extra_in_model" | "number_mismatch" | "custom_constraint";
+  message: string;
+}
+
+export interface ModelAuditState {
+  confirmedAt: number | null;
+  promptHash: string;
+  modelHash: string;
+  flags: ModelAuditFlag[];
+  correctionNote?: string;
 }
 
 export interface EnterpriseChatMessage {
@@ -207,6 +224,8 @@ export interface ProjectRecord {
   workspace: WorkspaceState;
   /** Set when the project was opened from the Problem Library. */
   libraryRef?: LibraryReference | null;
+  /** User review/confirmation state for the Natural-Language Model Audit. */
+  audit?: ModelAuditState | null;
   /** True when only sidebar metadata is loaded; full data is fetched on demand. Never synced. */
   isStub?: boolean;
   /** Run count for stub projects (runs[] is empty until the full project loads). */

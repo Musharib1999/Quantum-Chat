@@ -34,6 +34,8 @@ export interface VisualPlanViewProps {
   penaltyLambda?: number;
   onReSolve: () => void;
   isSolving: boolean;
+  auditConfirmedAt?: number | null;
+  auditWarnCount?: number;
 }
 
 type SolverViewMode = "quantum" | "classical" | "diff";
@@ -401,6 +403,8 @@ export function VisualPlanView({
   penaltyLambda,
   onReSolve,
   isSolving,
+  auditConfirmedAt = null,
+  auditWarnCount = 0,
 }: VisualPlanViewProps) {
   const hasClassical = Boolean(execution?.solverComparison?.classical);
   const [viewMode, setViewMode] = useState<SolverViewMode>("quantum");
@@ -909,7 +913,7 @@ export function VisualPlanView({
             </div>
           ) : (
             <p className={`text-center text-[10.5px] ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
-              Pill numbers show each assignment&apos;s objective cost/weight (sum of active pills = total objective). Hover any thread for instant details.
+              Edge labels show per-assignment cost. Hover any line for details.
             </p>
           )}
         </div>
@@ -1048,18 +1052,17 @@ export function VisualPlanView({
             <button
               type="button"
               onClick={() => setViewMode("quantum")}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer focus:outline-none ${
                 effectiveViewMode === "quantum"
                   ? isDark
-                    ? "bg-sky-500/20 text-sky-300 border border-sky-400/40"
-                    : "bg-white text-sky-700 shadow-xs border border-sky-200"
+                    ? "bg-sky-500/20 text-sky-300 border-sky-400/40"
+                    : "bg-white text-sky-700 shadow-xs border-sky-200"
                   : isDark
-                  ? "text-zinc-400 hover:text-zinc-200"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                  : "border-transparent text-slate-600 hover:text-slate-900"
               }`}
             >
-              <Sparkles className="w-3 h-3" />
-              <span>Quantum (D-Wave)</span>
+              Quantum (D-Wave)
             </button>
 
             {hasClassical && (
@@ -1067,35 +1070,33 @@ export function VisualPlanView({
                 <button
                   type="button"
                   onClick={() => setViewMode("classical")}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer focus:outline-none ${
                     effectiveViewMode === "classical"
                       ? isDark
-                        ? "bg-violet-500/20 text-violet-300 border border-violet-400/40"
-                        : "bg-white text-indigo-700 shadow-xs border border-indigo-200"
+                        ? "bg-violet-500/20 text-violet-300 border-violet-400/40"
+                        : "bg-white text-indigo-700 shadow-xs border-indigo-200"
                       : isDark
-                      ? "text-zinc-400 hover:text-zinc-200"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                      : "border-transparent text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <Cpu className="w-3 h-3" />
-                  <span>Classical (OR-Tools)</span>
+                  Classical (OR-Tools)
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setViewMode("diff")}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center space-x-1.5 transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer focus:outline-none ${
                     effectiveViewMode === "diff"
                       ? isDark
-                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
-                        : "bg-white text-emerald-700 shadow-xs border border-emerald-200"
+                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+                        : "bg-white text-emerald-700 shadow-xs border-emerald-200"
                       : isDark
-                      ? "text-zinc-400 hover:text-zinc-200"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                      : "border-transparent text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <GitCompare className="w-3 h-3" />
-                  <span>Compare Diff</span>
+                  Compare Diff
                 </button>
               </>
             )}
@@ -1157,6 +1158,8 @@ export function VisualPlanView({
                 excludedCount: Math.max(0, decisionItems.length - selectedRows.length),
                 archetypeLabel: archetypeLabel[archetype],
                 displayObjective: activeObj,
+                auditConfirmedAt,
+                auditWarnCount,
               });
             }}
             className={`inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer active:scale-95 ${
@@ -1278,7 +1281,7 @@ export function VisualPlanView({
                 }`}
               >
                 <Grid3X3 className="w-3 h-3" />
-                <span>Matrix Grid</span>
+                <span>Grid</span>
               </button>
               <button
                 type="button"
@@ -1290,7 +1293,7 @@ export function VisualPlanView({
                 }`}
               >
                 <Share2 className="w-3 h-3" />
-                <span>Bipartite Flow</span>
+                <span>Flow</span>
               </button>
             </div>
           </div>

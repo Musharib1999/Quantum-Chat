@@ -27,6 +27,8 @@ export interface ExecutiveBriefInput {
   excludedCount?: number;
   archetypeLabel?: string;
   displayObjective?: number | null;
+  auditConfirmedAt?: number | null;
+  auditWarnCount?: number;
 }
 
 function escapeHtml(raw: string): string {
@@ -52,6 +54,8 @@ export function openExecutiveBriefPdf(input: ExecutiveBriefInput): boolean {
     excludedCount = 0,
     archetypeLabel = "Optimization Model",
     displayObjective,
+    auditConfirmedAt = null,
+    auditWarnCount = 0,
   } = input;
 
   const nowStr = new Date().toLocaleString(undefined, {
@@ -390,6 +394,21 @@ export function openExecutiveBriefPdf(input: ExecutiveBriefInput): boolean {
     <div class="meta">
       <div>Generated ${escapeHtml(nowStr)}</div>
       ${penaltyLambda != null ? `<div>Penalty Multiplier (λ): <strong>${penaltyLambda}</strong></div>` : ""}
+      <div>Model audit: ${
+        auditConfirmedAt
+          ? `<strong>Reviewed by user</strong> on ${escapeHtml(
+              new Date(auditConfirmedAt).toLocaleDateString(undefined, {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })
+            )}${
+              auditWarnCount > 0
+                ? ` (${auditWarnCount} possible ${auditWarnCount === 1 ? "gap" : "gaps"} acknowledged)`
+                : ""
+            }`
+          : "<span>Not reviewed</span>"
+      }</div>
     </div>
   </div>
 
