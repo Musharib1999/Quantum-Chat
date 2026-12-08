@@ -216,7 +216,7 @@ function LoginForm() {
             ? "linear-gradient(155deg, #0B101C 0%, #090A0D 48%, #07080A 100%)"
             : "linear-gradient(155deg, #EEF3FA 0%, #F4F6F9 48%, #EAF0F8 100%)",
         }}
-        className="hidden lg:flex lg:w-[55%] flex-col justify-between p-10 xl:p-14 relative overflow-hidden shrink-0"
+        className="hidden lg:flex lg:w-[55%] flex-col justify-between pt-6 px-8 pb-10 xl:pb-14 relative overflow-hidden shrink-0"
       >
         {/* Layer 2: Crisp Subtle Dotted Grid */}
         <div
@@ -241,20 +241,20 @@ function LoginForm() {
           className="pointer-events-none absolute inset-0"
         />
 
-        {/* Top-Left Brand Lockup (aligned to hero left edge) */}
-        <div className="relative z-10 min-h-[36px] flex items-center">
+        {/* Top-Left Brand Lockup (exact size & position match with Landing & Enterprise) */}
+        <div className="relative z-10 min-h-[32px] flex items-center">
           <a
             href="https://www.quantumcomputers.guru/"
-            className="inline-flex items-center space-x-3 select-none group"
+            className="inline-flex items-center space-x-2.5 select-none group"
           >
-            <div className="w-9 h-9 rounded-lg bg-white p-1.5 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/80 group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/80 group-hover:scale-105 transition-transform">
               <img
                 src="/qg-logo.png"
                 alt="Quantum Guru"
                 className="w-full h-full object-contain"
               />
             </div>
-            <span className={`text-[13px] font-mono font-bold tracking-[0.12em] uppercase ${isDark ? "text-white" : "text-slate-900"}`}>
+            <span className={`text-xs font-mono font-bold tracking-wider uppercase whitespace-nowrap ${isDark ? "text-white" : "text-slate-900"}`}>
               QUANTUM GURU
             </span>
           </a>
@@ -360,7 +360,7 @@ function LoginForm() {
       {/* ── RIGHT 45%: Borderless Auth Pane (aligned top baseline + optical centering) ── */}
       <main
         style={{ backgroundColor: isDark ? "#0E0F13" : "#FFFFFF" }}
-        className={`relative flex-1 lg:w-[45%] min-h-screen flex flex-col justify-between p-6 sm:p-10 xl:p-14 lg:border-l ${
+        className={`relative flex-1 lg:w-[45%] min-h-screen flex flex-col justify-between pt-5 px-6 md:pt-6 md:px-8 pb-10 xl:pb-14 lg:border-l ${
           isDark ? "border-white/[0.08]" : "border-slate-200"
         }`}
       >

@@ -56,6 +56,7 @@ import {
   exprToLatex,
   termCount,
   buildFallbackOrtoolsCode,
+  buildFallbackCudaqCode,
   classifySolverSide,
   classifyOverallExecution,
   statusToneBadgeClass,
@@ -91,6 +92,8 @@ export interface EnterpriseWorkbenchProps {
   onChangeCode: (code: string) => void;
   ortoolsCode?: string;
   onChangeOrtoolsCode?: (code: string) => void;
+  cudaqCode?: string;
+  onChangeCudaqCode?: (code: string) => void;
   executionHistory: ExecutionRun[];
   onRestoreRun: (run: ExecutionRun) => void;
   onReSolve: () => void;
@@ -151,6 +154,13 @@ const AVAILABLE_SOLVERS: Array<{
     category: "Mathematical Programming",
     description: "Branch-and-cut linear programming engine for deterministic global optima verification.",
     badge: "Deterministic",
+  },
+  {
+    id: "cudaq_qaoa",
+    name: "NVIDIA CUDA-Q (QAOA)",
+    category: "Gate-Based Quantum (GPU)",
+    description: "Pauli-Z Ising SpinOperator compiled for GPU-accelerated QAOA circuits (≤20q CPU, ≤30q NVIDIA GPU).",
+    badge: "CUDA-Q",
   },
 ];
 
@@ -269,6 +279,8 @@ export function EnterpriseWorkbench({
   onChangeCode,
   ortoolsCode = "",
   onChangeOrtoolsCode,
+  cudaqCode = "",
+  onChangeCudaqCode,
   executionHistory,
   onRestoreRun,
   onReSolve,
@@ -294,7 +306,7 @@ export function EnterpriseWorkbench({
 }: EnterpriseWorkbenchProps) {
   const [activeTab, setActiveTab] = useState<WorkbenchTab>(requestedTab?.tab ?? "code");
   const [showQuboDrawer, setShowQuboDrawer] = useState<boolean>(false);
-  const [activeCodeFile, setActiveCodeFile] = useState<"solution.py" | "ortools_baseline.py">("solution.py");
+  const [activeCodeFile, setActiveCodeFile] = useState<"solution.py" | "ortools_baseline.py" | "cudaq_qaoa.py">("solution.py");
   const [resultVarFilter, setResultVarFilter] = useState<"active" | "all">("active");
 
   // Jump to explicitly requested tab (e.g. "Open Visual Plan" from Copilot card)
@@ -672,7 +684,18 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
     return buildFallbackOrtoolsCode(variables, mathModel);
   }, [ortoolsCode, execution, variables, mathModel]);
 
-  const activeEditorCode = activeCodeFile === "ortools_baseline.py" ? synthesizedOrtoolsCode : generatedCode;
+  // Synthesize deterministic NVIDIA CUDA-Q (QAOA) script from Q-matrix if backend predates cudaq_code
+  const synthesizedCudaqCode = useMemo(() => {
+    if (cudaqCode && cudaqCode.trim()) return cudaqCode;
+    return buildFallbackCudaqCode(qMatrix, variables, penaltyLambda);
+  }, [cudaqCode, qMatrix, variables, penaltyLambda]);
+
+  const activeEditorCode =
+    activeCodeFile === "ortools_baseline.py"
+      ? synthesizedOrtoolsCode
+      : activeCodeFile === "cudaq_qaoa.py"
+      ? synthesizedCudaqCode
+      : generatedCode;
 
   // Debounce Monaco onChange into parent project state (250ms) so typing in large scripts stays 60fps
   const [editorDraft, setEditorDraft] = useState<string>(activeEditorCode);
@@ -680,11 +703,16 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
   const lastCommittedCodeRef = useRef<string | null>(null);
   const codeContextKeyRef = useRef<string>(`${projectId}::${activeCodeFile}`);
   const codeChangeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingCodeEditRef = useRef<{ file: "solution.py" | "ortools_baseline.py"; value: string } | null>(null);
+  const pendingCodeEditRef = useRef<{
+    file: "solution.py" | "ortools_baseline.py" | "cudaq_qaoa.py";
+    value: string;
+  } | null>(null);
   const onChangeCodeRef = useRef(onChangeCode);
   const onChangeOrtoolsCodeRef = useRef(onChangeOrtoolsCode);
+  const onChangeCudaqCodeRef = useRef(onChangeCudaqCode);
   onChangeCodeRef.current = onChangeCode;
   onChangeOrtoolsCodeRef.current = onChangeOrtoolsCode;
+  onChangeCudaqCodeRef.current = onChangeCudaqCode;
 
   const flushPendingCodeEdit = () => {
     if (codeChangeTimerRef.current) {
@@ -697,6 +725,8 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
     lastCommittedCodeRef.current = pending.value;
     if (pending.file === "ortools_baseline.py") {
       onChangeOrtoolsCodeRef.current?.(pending.value);
+    } else if (pending.file === "cudaq_qaoa.py") {
+      onChangeCudaqCodeRef.current?.(pending.value);
     } else {
       onChangeCodeRef.current(pending.value);
     }
@@ -2004,7 +2034,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                     <h4 className={`text-[11px] font-sans font-medium ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
                       Engine suitability
                     </h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div
                         className={`rounded-lg border p-4 space-y-3 ${
                           isDark ? "bg-white/[0.015] border-white/[0.08]" : "bg-white border-slate-200"
@@ -2066,6 +2096,40 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                           }`}
                         >
                           Inspect Classical-OR Tool code →
+                        </button>
+                      </div>
+
+                      <div
+                        className={`rounded-lg border p-4 space-y-3 ${
+                          isDark ? "bg-white/[0.015] border-white/[0.08]" : "bg-white border-slate-200"
+                        }`}
+                      >
+                        <div>
+                          <div className={`text-xs font-sans font-medium ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
+                            NVIDIA CUDA-Q
+                          </div>
+                          <div className={`text-[11px] font-sans ${isDark ? "text-zinc-500" : "text-slate-500"}`}>
+                            Gate-Based QAOA ({quboSize} qubits)
+                          </div>
+                        </div>
+                        <p className={`text-xs font-sans leading-relaxed ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
+                          {quboSize <= 20
+                            ? "Compiles the exact QUBO into a Pauli-Z Ising SpinOperator for parameterized QAOA circuits. Fits CPU (qpp-cpu) and NVIDIA GPU statevector simulation."
+                            : quboSize <= 30
+                            ? "Compiles the exact QUBO into a Pauli-Z Ising SpinOperator. Requires an NVIDIA GPU (nvidia target) for statevector QAOA simulation."
+                            : "Compiles the exact QUBO into a Pauli-Z Ising SpinOperator. Exceeds single-GPU statevector memory — export for tensornet, HPC, or gate QPUs."}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCodeFile("cudaq_qaoa.py");
+                            handleSelectTab("code");
+                          }}
+                          className={`text-[11px] font-sans transition-colors cursor-pointer ${
+                            isDark ? "text-zinc-400 hover:text-white" : "text-slate-500 hover:text-slate-950"
+                          }`}
+                        >
+                          Inspect CUDA-Q (QAOA) code →
                         </button>
                       </div>
                     </div>
@@ -2328,9 +2392,57 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                   <FileCode className="w-3.5 h-3.5" />
                   <span>Classical-OR Tool</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveCodeFile("cudaq_qaoa.py")}
+                  className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono transition-all cursor-pointer border ${
+                    activeCodeFile === "cudaq_qaoa.py"
+                      ? isDark
+                        ? "bg-white/[0.08] text-zinc-100 border-white/[0.2] font-semibold"
+                        : "bg-slate-200 text-slate-900 border-slate-400 font-semibold"
+                      : isDark
+                      ? "bg-transparent hover:bg-white/[0.04] text-zinc-400 hover:text-zinc-200 border-transparent"
+                      : "bg-transparent hover:bg-slate-100 text-slate-600 border-transparent"
+                  }`}
+                  title="NVIDIA CUDA-Q Gate-Based QAOA Script (Ising SpinOperator)"
+                >
+                  <FileCode className="w-3.5 h-3.5" />
+                  <span>CUDA-Q (QAOA)</span>
+                </button>
               </div>
 
               <div className="flex items-center space-x-2 shrink-0">
+                {/* Honest hardware-fit indicator for CUDA-Q (QAOA) */}
+                {activeCodeFile === "cudaq_qaoa.py" && (() => {
+                  const nQ = qMatrix?.size ?? variables.length;
+                  const fitLabel =
+                    nQ <= 20
+                      ? `${nQ}q · CPU / GPU ready`
+                      : nQ <= 30
+                      ? `${nQ}q · NVIDIA GPU target`
+                      : `${nQ}q · Export for HPC / QPU`;
+                  return (
+                    <span
+                      className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded border text-[10.5px] font-mono tabular-nums ${
+                        nQ <= 20
+                          ? isDark
+                            ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                            : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                          : nQ <= 30
+                          ? isDark
+                            ? "bg-white/[0.04] border-white/[0.10] text-zinc-300"
+                            : "bg-slate-100 border-slate-200 text-slate-700"
+                          : isDark
+                          ? "bg-amber-500/10 border-amber-500/25 text-amber-300"
+                          : "bg-amber-50 border-amber-200 text-amber-700"
+                      }`}
+                      title="Gate-based statevector simulation scales as 2^N"
+                    >
+                      {fitLabel}
+                    </span>
+                  );
+                })()}
                 {/* Inline Penalty λ Control — QUBO (solution.py) only; OR-Tools enforces hard constraints natively */}
                 {activeCodeFile === "solution.py" && (
                   <label

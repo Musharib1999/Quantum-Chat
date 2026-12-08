@@ -1938,6 +1938,8 @@ export default function EnterpriseStudioPage() {
               onChangeCode={(code: string) => updateActiveWorkspace((prev) => ({ ...prev, code }))}
               ortoolsCode={ws.ortoolsCode || ws.execution?.ortoolsCode || ws.execution?.solverComparison?.classical?.code || ""}
               onChangeOrtoolsCode={(ortoolsCode: string) => updateActiveWorkspace((prev) => ({ ...prev, ortoolsCode }))}
+              cudaqCode={ws.cudaqCode || ""}
+              onChangeCudaqCode={(cudaqCode: string) => updateActiveWorkspace((prev) => ({ ...prev, cudaqCode }))}
               executionHistory={currentProject.runs}
               onRestoreRun={handleSelectRun}
               onReSolve={handleReSolve}

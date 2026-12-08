@@ -30,6 +30,7 @@ export function emptyWorkspace(): WorkspaceState {
     solverRouting: null,
     code: "",
     ortoolsCode: "",
+    cudaqCode: "",
     penaltyLambda: DEFAULT_PENALTY_LAMBDA,
     selectedSolver: "dwave_sa",
     terminal: [],
@@ -224,6 +225,12 @@ export function adaptPipelineResult(result: any, prev: WorkspaceState): Workspac
     solverRouting: routing,
     code: typeof res.final_code === "string" ? res.final_code : "",
     ortoolsCode,
+    cudaqCode:
+      typeof ent?.cudaq_code === "string"
+        ? ent.cudaq_code
+        : typeof res.cudaq_code === "string"
+        ? res.cudaq_code
+        : "",
     penaltyLambda: qMatrix?.penaltyWeight ?? execution?.penaltyWeight ?? prev.penaltyLambda,
     selectedSolver,
     terminal: prev.terminal,
@@ -1208,4 +1215,160 @@ export function evaluateConstraintsForSolution(
   });
 
   return { results, satisfiedCount };
+}
+
+/**
+ * Pure deterministic client-side QUBO -> Ising SpinOperator NVIDIA CUDA-Q (QAOA) code generator.
+ * Used when a saved workspace has a compiled `qMatrix` but predates backend `cudaq_code` generation.
+ */
+export function buildFallbackCudaqCode(
+  qMatrix: QMatrixData | null | undefined,
+  variables: OptimizationVariable[],
+  penaltyLambda?: number
+): string {
+  if (!qMatrix || !qMatrix.entries || qMatrix.entries.length === 0) return "";
+  const names =
+    qMatrix.variables && qMatrix.variables.length > 0
+      ? qMatrix.variables.map((v) => v.name)
+      : variables.map((v) => v.name);
+  const nQubits = names.length;
+  if (nQubits === 0) return "";
+
+  // Combine symmetric pairs into upper-triangular QUBO entries
+  const upper = new Map<string, number>();
+  for (const e of qMatrix.entries) {
+    if (!Number.isFinite(e.value) || Math.abs(e.value) < 1e-12) continue;
+    const i = Math.min(e.i, e.j);
+    const j = Math.max(e.i, e.j);
+    const key = `${i}:${j}`;
+    upper.set(key, (upper.get(key) ?? 0) + e.value);
+  }
+
+  // Exact QUBO -> Ising conversion via x_i = (1 - Z_i) / 2
+  const hMap = new Map<number, number>();
+  const jMap = new Map<string, number>();
+  let isingOffset = typeof qMatrix.offset === "number" && Number.isFinite(qMatrix.offset) ? qMatrix.offset : 0;
+
+  for (const [key, q] of upper.entries()) {
+    if (Math.abs(q) < 1e-12) continue;
+    const [iStr, jStr] = key.split(":");
+    const i = parseInt(iStr, 10);
+    const j = parseInt(jStr, 10);
+    if (i === j) {
+      isingOffset += q * 0.5;
+      hMap.set(i, (hMap.get(i) ?? 0) - q * 0.5);
+    } else {
+      isingOffset += q * 0.25;
+      hMap.set(i, (hMap.get(i) ?? 0) - q * 0.25);
+      hMap.set(j, (hMap.get(j) ?? 0) - q * 0.25);
+      jMap.set(key, (jMap.get(key) ?? 0) + q * 0.25);
+    }
+  }
+
+  const hEntries = Array.from(hMap.entries())
+    .filter(([, v]) => Math.abs(v) > 1e-10)
+    .sort((a, b) => a[0] - b[0]);
+  const jEntries = Array.from(jMap.entries())
+    .filter(([, v]) => Math.abs(v) > 1e-10)
+    .map(([k, v]) => {
+      const [u, w] = k.split(":").map((x) => parseInt(x, 10));
+      return { u, v: w, c: v };
+    })
+    .sort((a, b) => (a.u !== b.u ? a.u - b.u : a.v - b.v));
+
+  const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+  const targetNote =
+    nQubits <= 20
+      ? "Runnable on CPU (qpp-cpu) or NVIDIA GPU (nvidia)"
+      : nQubits <= 30
+      ? "Requires NVIDIA GPU statevector (nvidia) or tensornet"
+      : "Exceeds single-GPU statevector memory — target tensornet / HPC / physical gate QPU";
+  const lam = qMatrix.penaltyWeight ?? penaltyLambda;
+  const lamNote = lam != null ? ` (QUBO penalty λ = ${lam})` : "";
+
+  return [
+    `# ── NVIDIA CUDA-Q Gate-Based QAOA Solver${lamNote} ──`,
+    `# Qubits: ${nQubits}  |  Linear Z terms: ${hEntries.length}  |  ZZ couplings: ${jEntries.length}`,
+    `# Hardware fit: ${targetNote}`,
+    `# Install on Linux / NVIDIA GPU: pip install cudaq scipy numpy`,
+    `import time`,
+    `import numpy as np`,
+    `from scipy.optimize import minimize`,
+    `import cudaq`,
+    `from cudaq import spin`,
+    ``,
+    `variable_map = [${names.map((n) => `'${n}'`).join(", ")}]`,
+    `n_qubits = ${nQubits}`,
+    `n_layers = 2`,
+    `shots_count = 2000`,
+    ``,
+    `# Exact Ising Hamiltonian from QUBO via x_i = (1 - Z_i) / 2`,
+    `ising_offset = ${round6(isingOffset)}`,
+    `h_indices = [${hEntries.map(([i]) => i).join(", ")}]`,
+    `h_coeffs = [${hEntries.map(([, c]) => round6(c)).join(", ")}]`,
+    `j_u = [${jEntries.map((e) => e.u).join(", ")}]`,
+    `j_v = [${jEntries.map((e) => e.v).join(", ")}]`,
+    `j_coeffs = [${jEntries.map((e) => round6(e.c)).join(", ")}]`,
+    ``,
+    `def select_target():`,
+    `    if cudaq.num_available_gpus() > 0:`,
+    `        cudaq.set_target('nvidia')`,
+    `        return 'nvidia'`,
+    `    cudaq.set_target('qpp-cpu')`,
+    `    return 'qpp-cpu'`,
+    ``,
+    `def build_hamiltonian():`,
+    `    H = ising_offset * spin.i(0)`,
+    `    for i, c in zip(h_indices, h_coeffs):`,
+    `        H += c * spin.z(i)`,
+    `    for u, v, c in zip(j_u, j_v, j_coeffs):`,
+    `        H += c * spin.z(u) * spin.z(v)`,
+    `    return H`,
+    ``,
+    `def eval_bitstring_energy(bitstring: str) -> float:`,
+    `    z = [1.0 - 2.0 * int(b) for b in bitstring]`,
+    `    e = ising_offset`,
+    `    for i, c in zip(h_indices, h_coeffs):`,
+    `        e += c * z[i]`,
+    `    for u, v, c in zip(j_u, j_v, j_coeffs):`,
+    `        e += c * z[u] * z[v]`,
+    `    return e`,
+    ``,
+    `@cudaq.kernel`,
+    `def qaoa_circuit(qubit_count: int, layer_count: int, thetas: list[float], h_idx: list[int], h_val: list[float], ju: list[int], jv: list[int], j_val: list[float]):`,
+    `    q = cudaq.qvector(qubit_count)`,
+    `    h(q)`,
+    `    for layer in range(layer_count):`,
+    `        gamma = thetas[layer]`,
+    `        beta = thetas[layer_count + layer]`,
+    `        for k in range(len(h_idx)):`,
+    `            rz(2.0 * gamma * h_val[k], q[h_idx[k]])`,
+    `        for k in range(len(ju)):`,
+    `            x.ctrl(q[ju[k]], q[jv[k]])`,
+    `            rz(2.0 * gamma * j_val[k], q[jv[k]])`,
+    `            x.ctrl(q[ju[k]], q[jv[k]])`,
+    `        for i in range(qubit_count):`,
+    `            rx(2.0 * beta, q[i])`,
+    ``,
+    `def solve_cudaq_qaoa():`,
+    `    t0 = time.perf_counter()`,
+    `    target = select_target()`,
+    `    if target == 'qpp-cpu' and n_qubits > 20:`,
+    `        print(f'[CUDA-Q] Warning: {n_qubits} qubits exceeds CPU statevector limit (20). Run on an NVIDIA GPU target.')`,
+    `    H = build_hamiltonian()`,
+    `    init_params = [0.25] * (2 * n_layers)`,
+    `    cost = lambda p: cudaq.observe(qaoa_circuit, H, n_qubits, n_layers, list(p), h_indices, h_coeffs, j_u, j_v, j_coeffs).expectation()`,
+    `    opt = minimize(cost, init_params, method='COBYLA', options={'maxiter': 80})`,
+    `    counts = cudaq.sample(qaoa_circuit, n_qubits, n_layers, list(opt.x), h_indices, h_coeffs, j_u, j_v, j_coeffs, shots_count=shots_count)`,
+    `    best_bs = min(counts, key=eval_bitstring_energy)`,
+    `    best_energy = eval_bitstring_energy(best_bs)`,
+    `    elapsed_ms = (time.perf_counter() - t0) * 1000.0`,
+    `    selected = [variable_map[i] for i, b in enumerate(best_bs) if b == '1']`,
+    `    print(f'NVIDIA CUDA-Q Target : {target} ({elapsed_ms:.1f} ms)')`,
+    `    print(f'QAOA Best Energy     : {best_energy:.4f}')`,
+    `    print(f'Selected Variables   : {selected}')`,
+    ``,
+    `if __name__ == '__main__':`,
+    `    solve_cudaq_qaoa()`,
+  ].join("\n");
 }

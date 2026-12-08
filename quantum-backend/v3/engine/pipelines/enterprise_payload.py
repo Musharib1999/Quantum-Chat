@@ -10,6 +10,7 @@ workspace. Nothing here is invented: when a value is unavailable it is returned 
 """
 import re
 from typing import Any, Dict, List, Optional
+from ..compiler.backends.cudaq_backend import compile_ir_to_cudaq_code
 
 # Hard cap on Q-matrix entries sent to the browser. When exceeded, the entries with the
 # largest magnitude are kept and `truncated` is set so the UI can say so.
@@ -292,16 +293,23 @@ def build_enterprise_payload(workspace: Any, ir: Any) -> Dict[str, Any]:
     execution = build_execution(exec_res)
     solution = (execution or {}).get("solution") or {}
 
+    penalty_w = (execution or {}).get("penalty_weight")
+    try:
+        cudaq_code = compile_ir_to_cudaq_code(ir, penalty_weight=penalty_w) if ir is not None else ""
+    except Exception:
+        cudaq_code = ""
+
     return {
         "objective": build_objective(spec, ir),
         "variables": build_variables(spec, ir, solution),
         "constraints": build_constraints(spec, ir, exec_res.get("feasibility") or {}),
         "q_matrix": build_q_matrix_payload(
             ir,
-            penalty_weight=(execution or {}).get("penalty_weight"),
+            penalty_weight=penalty_w,
             penalty_label=(execution or {}).get("penalty_label"),
         ),
         "execution": execution,
         "solver_comparison": exec_res.get("solver_comparison"),
         "ortools_code": exec_res.get("ortools_code") or "",
+        "cudaq_code": cudaq_code,
     }

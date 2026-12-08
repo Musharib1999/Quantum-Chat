@@ -2,7 +2,8 @@ export type SolverType =
   | "dwave_sa"
   | "dwave_advantage"
   | "dwave_cqm"
-  | "ortools_classical";
+  | "ortools_classical"
+  | "cudaq_qaoa";
 
 export interface OptimizationVariable {
   name: string;
@@ -115,6 +116,7 @@ export interface WorkspaceState {
   solverRouting: SolverRouting | null;
   code: string;
   ortoolsCode?: string;
+  cudaqCode?: string;
   penaltyLambda: number;
   selectedSolver: SolverType;
   terminal: string[];
