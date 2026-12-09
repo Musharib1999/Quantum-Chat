@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Manrope, JetBrains_Mono } from "next/font/google";
+import { Inter, Manrope, JetBrains_Mono, Montserrat } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { AuthProvider } from "../context/AuthContext";
@@ -25,6 +25,13 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  variable: "--font-montserrat",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Quantum Guru AI — AI-Native Quantum Studio",
   description: "The AI-Native Development Environment for Quantum Computing",
@@ -44,7 +51,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className={`dark ${inter.variable} ${manrope.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" data-theme="dark" suppressHydrationWarning className={`dark ${inter.variable} ${manrope.variable} ${jetbrainsMono.variable} ${montserrat.variable}`}>
       <head>
         <script
           dangerouslySetInnerHTML={{

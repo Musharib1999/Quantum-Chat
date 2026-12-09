@@ -293,6 +293,10 @@ code, pre, kbd, samp, .font-mono {
   font-family: var(--font-jetbrains-mono), monospace;
 }
 
+.font-brand {
+  font-family: var(--font-montserrat), var(--font-manrope), sans-serif;
+}
+
 
 /* Custom Scrollbar Styles */
 .custom-scrollbar {

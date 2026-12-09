@@ -180,7 +180,7 @@ export default function LandingPage() {
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-xs font-mono font-bold tracking-wider uppercase text-slate-900 whitespace-nowrap">
+          <span className="text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase text-slate-900 whitespace-nowrap">
             QUANTUM GURU
           </span>
         </a>

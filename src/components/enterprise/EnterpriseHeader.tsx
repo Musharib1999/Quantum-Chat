@@ -160,7 +160,7 @@ export function EnterpriseHeader({
             />
           </div>
           <span
-            className={`text-xs font-mono font-bold tracking-wider uppercase select-none whitespace-nowrap ${
+            className={`text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase select-none whitespace-nowrap ${
               isDark ? "text-white" : "text-slate-900"
             }`}
           >

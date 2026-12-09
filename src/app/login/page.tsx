@@ -4,7 +4,6 @@ import React, { useState, useEffect, Suspense } from "react";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, Sun, Moon } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { useTheme } from "@/context/ThemeContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   canAccessEnterprise,
@@ -55,7 +54,8 @@ function sanitizeRedirectPath(raw: string | null | undefined): string {
 function LoginForm() {
   const { login } = useAuth();
   const { showToast } = useToast();
-  const { isDark, toggleTheme } = useTheme();
+  const [isDark, setIsDark] = useState(true);
+  const toggleTheme = () => setIsDark((prev) => !prev);
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") || "/";
@@ -254,7 +254,7 @@ function LoginForm() {
                 className="w-full h-full object-contain"
               />
             </div>
-            <span className={`text-xs font-mono font-bold tracking-wider uppercase whitespace-nowrap ${isDark ? "text-white" : "text-slate-900"}`}>
+            <span className={`text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase whitespace-nowrap ${isDark ? "text-white" : "text-slate-900"}`}>
               QUANTUM GURU
             </span>
           </a>
@@ -415,7 +415,7 @@ function LoginForm() {
                 className="w-full h-full object-contain"
               />
             </div>
-            <span className={`text-xs font-mono font-bold tracking-wider uppercase ${isDark ? "text-white" : "text-slate-900"}`}>
+            <span className={`text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase whitespace-nowrap ${isDark ? "text-white" : "text-slate-900"}`}>
               QUANTUM GURU
             </span>
           </a>
@@ -453,7 +453,7 @@ function LoginForm() {
           <div className="space-y-1.5">
             <h2 className={`text-2xl font-semibold tracking-tight font-sans ${isDark ? "text-zinc-100" : "text-slate-900"}`}>
               {mode === "login"
-                ? "Sign in to Quantum Guru"
+                ? "Sign in"
                 : "Request workspace access"}
             </h2>
             <p className={`text-sm font-sans leading-relaxed ${isDark ? "text-zinc-400" : "text-slate-600"}`}>
