@@ -241,21 +241,24 @@ function LoginForm() {
           className="pointer-events-none absolute inset-0"
         />
 
-        {/* Top-Left Brand Lockup (exact size & position match with Landing & Enterprise) */}
+        {/* Top-Left Brand Lockup (matches quantumcomputers.guru: boxless QG mark + 2-line stacked QUANTUM / GURU) */}
         <div className="relative z-10 min-h-[32px] flex items-center">
           <a
             href="https://www.quantumcomputers.guru/"
-            className="inline-flex items-center space-x-2.5 select-none group"
+            className="inline-flex items-center gap-2 select-none group"
           >
-            <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/80 group-hover:scale-105 transition-transform">
-              <img
-                src="/qg-logo.png"
-                alt="Quantum Guru"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <span className={`text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase whitespace-nowrap ${isDark ? "text-white" : "text-slate-900"}`}>
-              QUANTUM GURU
+            <img
+              src={isDark ? "/qg-logo-mark-dark.png" : "/qg-logo-mark.png"}
+              alt="Quantum Guru"
+              className="h-[28px] w-auto object-contain shrink-0 transition-transform group-hover:scale-[1.03]"
+            />
+            <span
+              className={`flex flex-col justify-center font-brand font-extrabold text-[14px] leading-[0.95] tracking-[0.03em] uppercase ${
+                isDark ? "text-white" : "text-[#1E293B]"
+              }`}
+            >
+              <span>QUANTUM</span>
+              <span>GURU</span>
             </span>
           </a>
         </div>
@@ -406,17 +409,20 @@ function LoginForm() {
         <div className="min-h-[36px] flex items-center justify-between lg:justify-end gap-2.5">
           <a
             href="https://www.quantumcomputers.guru/"
-            className="lg:hidden inline-flex items-center space-x-2.5 select-none"
+            className="lg:hidden inline-flex items-center gap-2 select-none"
           >
-            <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden border border-slate-200/80">
-              <img
-                src="/qg-logo.png"
-                alt="Quantum Guru"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <span className={`text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase whitespace-nowrap ${isDark ? "text-white" : "text-slate-900"}`}>
-              QUANTUM GURU
+            <img
+              src={isDark ? "/qg-logo-mark-dark.png" : "/qg-logo-mark.png"}
+              alt="Quantum Guru"
+              className="h-[26px] w-auto object-contain shrink-0"
+            />
+            <span
+              className={`flex flex-col justify-center font-brand font-extrabold text-[13px] leading-[0.95] tracking-[0.03em] uppercase ${
+                isDark ? "text-white" : "text-[#1E293B]"
+              }`}
+            >
+              <span>QUANTUM</span>
+              <span>GURU</span>
             </span>
           </a>
 

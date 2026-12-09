@@ -150,21 +150,20 @@ export function EnterpriseHeader({
     >
       {/* ── LEFT: Brand Anchor + View Tabs + Project Title (Exact IDE Layout Order & Sizing) ── */}
       <div className="flex items-center gap-5 min-w-0 overflow-hidden">
-        {/* Section 1: Brand Anchor (Exact IDE Logo & Text Size) */}
-        <Link href="/" className="flex items-center space-x-2.5 shrink-0 select-none group">
-          <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/50 group-hover:scale-105 transition-transform">
-            <img
-              src="/qg-logo.png"
-              alt="Quantum Guru"
-              className="w-full h-full object-contain"
-            />
-          </div>
+        {/* Section 1: Brand Anchor (Boxless QG mark + 2-line stacked QUANTUM / GURU) */}
+        <Link href="/" className="flex items-center gap-2 shrink-0 select-none group pl-1">
+          <img
+            src={isDark ? "/qg-logo-mark-dark.png" : "/qg-logo-mark.png"}
+            alt="Quantum Guru"
+            className="h-[24px] w-auto object-contain shrink-0 transition-transform group-hover:scale-[1.03]"
+          />
           <span
-            className={`text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase select-none whitespace-nowrap ${
-              isDark ? "text-white" : "text-slate-900"
+            className={`flex flex-col justify-center font-brand font-extrabold text-[12px] leading-[0.95] tracking-[0.03em] uppercase select-none whitespace-nowrap ${
+              isDark ? "text-white" : "text-[#1E293B]"
             }`}
           >
-            QUANTUM GURU
+            <span>QUANTUM</span>
+            <span>GURU</span>
           </span>
         </Link>
 

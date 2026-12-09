@@ -184,21 +184,20 @@ export function StudioHeader({
     >
       {/* ── LEFT: 3 Distinct Functional Zones with Generous Spacing ── */}
       <div className="flex items-center gap-5 shrink-0 min-w-0">
-        {/* ── SECTION 1: Brand Anchor (Logo + Platform Name) ── */}
-        <div className="flex items-center space-x-2.5 shrink-0 select-none">
-          <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/50">
-            <img
-              src="/qg-logo.png"
-              alt="Quantum Guru"
-              className="w-full h-full object-contain"
-            />
-          </div>
+        {/* ── SECTION 1: Brand Anchor (Boxless QG mark + 2-line stacked QUANTUM / GURU) ── */}
+        <div className="flex items-center gap-2 shrink-0 select-none pl-1">
+          <img
+            src={isDark ? "/qg-logo-mark-dark.png" : "/qg-logo-mark.png"}
+            alt="Quantum Guru"
+            className="h-[24px] w-auto object-contain shrink-0"
+          />
           <span
-            className={`text-xs font-mono font-bold tracking-wider uppercase select-none ${
-              isDark ? "text-white" : "text-slate-900"
+            className={`flex flex-col justify-center font-brand font-extrabold text-[12px] leading-[0.95] tracking-[0.03em] uppercase select-none whitespace-nowrap ${
+              isDark ? "text-white" : "text-[#1E293B]"
             }`}
           >
-            QUANTUM GURU
+            <span>QUANTUM</span>
+            <span>GURU</span>
           </span>
         </div>
 

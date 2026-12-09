@@ -4575,16 +4575,15 @@ Diagnose the exact line number, root cause, and explain how to fix it conceptual
         suppressHydrationWarning
         className="h-screen w-screen flex flex-col items-center justify-center bg-[#090A0D] text-white select-none"
       >
-        <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-lg bg-white p-1 flex items-center justify-center shadow-xs border border-slate-200/50">
-            <img
-              src="/qg-logo.png"
-              alt="Quantum Guru"
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <span className="text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase text-white">
-            QUANTUM GURU
+        <div className="flex items-center gap-2.5">
+          <img
+            src="/qg-logo-mark-dark.png"
+            alt="Quantum Guru"
+            className="h-[28px] w-auto object-contain shrink-0"
+          />
+          <span className="flex flex-col justify-center font-brand font-extrabold text-[14px] leading-[0.95] tracking-[0.03em] uppercase text-white">
+            <span>QUANTUM</span>
+            <span>GURU</span>
           </span>
         </div>
         <div className="mt-4 flex items-center space-x-2 text-xs font-mono text-zinc-400">
