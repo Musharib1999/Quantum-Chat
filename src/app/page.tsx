@@ -167,27 +167,20 @@ export default function LandingPage() {
         </div>
       )}
 
-      {/* Top Left Corner Logo (aligned in size & position with Login and Enterprise) */}
-      <header className="absolute top-5 left-6 md:top-6 md:left-8 z-20 flex items-center">
-        <a
-          href="https://www.quantumcomputers.guru/"
-          className="inline-flex items-center space-x-2.5 select-none group"
-        >
-          <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden border border-slate-200/80 group-hover:scale-105 transition-transform">
-            <img
-              src="/qg-logo.png"
-              alt="Quantum Guru"
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <span className="text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase text-slate-900 whitespace-nowrap">
-            QUANTUM GURU
-          </span>
+      {/* Top Left Corner Logo */}
+      <header className="absolute top-6 left-6 md:top-8 md:left-10 z-20 flex items-center">
+        <a href="https://www.quantumcomputers.guru/" className="flex items-center hover:opacity-90 transition-opacity">
+          <img
+            src="/logo.png"
+            alt="Quantum Guru"
+            style={{ height: '52px', width: 'auto' }}
+            className="w-auto object-contain cursor-pointer drop-shadow-xs"
+          />
         </a>
       </header>
 
       {/* Top Right Navigation Links */}
-      <nav className="absolute top-5 right-6 md:top-6 md:right-8 z-30 flex items-center gap-3">
+      <nav className="absolute top-6 right-6 md:top-8 md:right-10 z-30 flex items-center gap-3">
         <button
           onClick={scrollToPlatform}
           style={{
