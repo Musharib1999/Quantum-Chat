@@ -4587,7 +4587,7 @@ Diagnose the exact line number, root cause, and explain how to fix it conceptual
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-[13px] font-brand font-extrabold tracking-[0.06em] uppercase text-white">
+          <span className="text-[13px] font-brand font-normal tracking-[0.06em] uppercase text-white">
             QUANTUM GURU
           </span>
         </div>

@@ -196,7 +196,7 @@ export function StudioHeader({
             />
           </div>
           <span
-            className={`text-xs font-mono font-bold tracking-wider uppercase select-none ${
+            className={`text-[13px] font-brand font-normal tracking-[0.06em] uppercase select-none whitespace-nowrap ${
               isDark ? "text-white" : "text-slate-900"
             }`}
           >
