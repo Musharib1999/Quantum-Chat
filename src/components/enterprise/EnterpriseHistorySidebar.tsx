@@ -21,6 +21,7 @@ export interface ProjectEntry {
 
 interface EnterpriseHistorySidebarProps {
   isDark: boolean;
+  isDemo?: boolean;
   onToggleTheme?: () => void;
   projects: ProjectEntry[];
   activeProjectId: string;
@@ -36,6 +37,7 @@ interface EnterpriseHistorySidebarProps {
 
 export function EnterpriseHistorySidebar({
   isDark,
+  isDemo = false,
   onToggleTheme,
   projects,
   activeProjectId,
@@ -88,13 +90,18 @@ export function EnterpriseHistorySidebar({
           </div>
 
           <button
-            onClick={onNewProject}
-            className={`flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition-all cursor-pointer shrink-0 active:scale-95 ${
-              isDark
-                ? "bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 hover:text-white border-white/[0.08]"
-                : "bg-slate-900 hover:bg-slate-800 text-white border-slate-900"
+            disabled={isDemo}
+            onClick={isDemo ? undefined : onNewProject}
+            className={`flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-mono font-medium border transition-all shrink-0 ${
+              isDemo
+                ? isDark
+                  ? "bg-white/[0.02] text-zinc-600 border-white/[0.06] cursor-not-allowed"
+                  : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
+                : isDark
+                ? "bg-white/[0.06] hover:bg-white/[0.1] text-zinc-200 hover:text-white border-white/[0.08] cursor-pointer active:scale-95"
+                : "bg-slate-900 hover:bg-slate-800 text-white border-slate-900 cursor-pointer active:scale-95"
             }`}
-            title="Create new optimization project"
+            title={isDemo ? "Demo accounts cannot create new projects" : "Create new optimization project"}
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New</span>

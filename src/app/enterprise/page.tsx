@@ -583,6 +583,7 @@ export default function EnterpriseStudioPage() {
 
   // Confirm creating a Blank Project with user-chosen name
   const handleCreateBlankProject = (projectName: string) => {
+    if (isDemoUser) return;
     const cleanName = projectName.trim() || "New optimization model";
     const proj = newProject(cleanName, "Custom domain");
     setProjects((prev) => [proj, ...prev]);
@@ -1750,6 +1751,7 @@ export default function EnterpriseStudioPage() {
           >
             <EnterpriseHistorySidebar
               isDark={isDark}
+              isDemo={isDemoUser}
               onToggleTheme={toggleTheme}
               projects={projectEntries}
               activeProjectId={activeProjectId}
@@ -1801,7 +1803,7 @@ export default function EnterpriseStudioPage() {
               canRunDwave={!isDemoUser && canRunDwave}
               canRunOrtools={!isDemoUser && canRunOrtools}
               onOpenProblemVault={() => setSurfaceMode("library")}
-              onNewProject={handleNewProject}
+              onNewProject={isDemoUser ? undefined : handleNewProject}
               modelAudit={currentModelAudit}
               onConfirmAudit={handleConfirmAudit}
               onAuditCorrection={handleAuditCorrection}

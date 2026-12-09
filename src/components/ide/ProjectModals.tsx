@@ -27,6 +27,7 @@ interface ProjectSwitcherModalProps {
   onOpenNewProject: () => void;
   onOpenAlgorithmStudio?: () => void;
   onDeleteProject?: (projectId: string) => void;
+  isDemo?: boolean;
   isDark: boolean;
 }
 
@@ -39,6 +40,7 @@ export function ProjectSwitcherModal({
   onOpenNewProject,
   onOpenAlgorithmStudio,
   onDeleteProject,
+  isDemo = false,
   isDark,
 }: ProjectSwitcherModalProps) {
   const [search, setSearch] = useState("");
@@ -179,7 +181,7 @@ export function ProjectSwitcherModal({
                       </span>
                     )}
                     {isSelected && <Check className="w-4 h-4 text-zinc-200 shrink-0" />}
-                    {proj.isCustom && onDeleteProject && (
+                    {!isDemo && proj.isCustom && onDeleteProject && (
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -225,14 +227,21 @@ export function ProjectSwitcherModal({
           )}
 
           <button
+            disabled={isDemo}
             onClick={() => {
+              if (isDemo) return;
               onClose();
               onOpenNewProject();
             }}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-mono font-semibold text-xs shadow-xs transition-all cursor-pointer active:scale-[0.98] ${
-              isDark
-                ? "bg-zinc-200 hover:bg-white text-zinc-900 shadow-zinc-900/20"
-                : "bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10"
+            title={isDemo ? "Demo accounts cannot create new projects" : "Create a new project"}
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-mono font-semibold text-xs shadow-xs transition-all ${
+              isDemo
+                ? isDark
+                  ? "bg-white/[0.04] text-zinc-600 border border-white/[0.06] cursor-not-allowed"
+                  : "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
+                : isDark
+                ? "bg-zinc-200 hover:bg-white text-zinc-900 shadow-zinc-900/20 cursor-pointer active:scale-[0.98]"
+                : "bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10 cursor-pointer active:scale-[0.98]"
             }`}
           >
             <Plus className="w-3.5 h-3.5" />
@@ -249,6 +258,7 @@ interface NewProjectModalProps {
   onClose: () => void;
   onCreateProject: (proj: ProjectItem) => void;
   onOpenAlgorithmStudio?: () => void;
+  isDemo?: boolean;
   isDark: boolean;
 }
 
@@ -257,14 +267,16 @@ export function NewProjectModal({
   onClose,
   onCreateProject,
   onOpenAlgorithmStudio,
+  isDemo = false,
   isDark,
 }: NewProjectModalProps) {
   const [name, setName] = useState("quantum-workspace-01");
   const [framework, setFramework] = useState<FrameworkType>("dwave");
 
-  if (!isOpen) return null;
+  if (!isOpen || isDemo) return null;
 
   const handleCreate = () => {
+    if (isDemo) return;
     const finalName = name.trim() || "my-quantum-project";
     const targetFile = "main.py";
     const initialCode =

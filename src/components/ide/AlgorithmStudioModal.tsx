@@ -34,6 +34,7 @@ interface AlgorithmStudioModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreateProjectFromAlgorithm: (algo: AlgorithmBankItem, projectName: string) => void;
+  isDemo?: boolean;
   isDark: boolean;
 }
 
@@ -41,6 +42,7 @@ export function AlgorithmStudioModal({
   isOpen,
   onClose,
   onCreateProjectFromAlgorithm,
+  isDemo = false,
   isDark,
 }: AlgorithmStudioModalProps) {
   const algorithms = algorithmBankData as AlgorithmBankItem[];
@@ -82,13 +84,14 @@ export function AlgorithmStudioModal({
   }, [algorithms, searchQuery, selectedCategory, selectedFramework]);
 
   const handleOpenNaming = (algo: AlgorithmBankItem) => {
+    if (isDemo) return;
     setNamingAlgo(algo);
     setProjectName(`my-${algo.slug.toLowerCase().replace(/[^a-z0-9]/g, "-")}`);
   };
 
   const handleConfirmCreate = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!namingAlgo) return;
+    if (isDemo || !namingAlgo) return;
     const finalName = projectName.trim() || `my-${namingAlgo.slug}`;
     onCreateProjectFromAlgorithm(namingAlgo, finalName);
     setNamingAlgo(null);
@@ -122,7 +125,9 @@ export function AlgorithmStudioModal({
               </span>
             </div>
             <p className={`text-xs truncate mt-0.5 ${isDark ? "text-zinc-400" : "text-slate-500"}`}>
-              Production-tested quantum algorithms across Annealing and Gate-based architectures
+              {isDemo
+                ? "Demo account: you can browse blueprints, but instantiating projects from the Vault is disabled."
+                : "Production-tested quantum algorithms across Annealing and Gate-based architectures"}
             </p>
           </div>
 
@@ -376,11 +381,17 @@ export function AlgorithmStudioModal({
                     >
                       <button
                         type="button"
+                        disabled={isDemo}
                         onClick={() => handleOpenNaming(algo)}
-                        className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all shadow-xs cursor-pointer active:scale-[0.98] ${
-                          isDark
-                            ? "bg-zinc-200 hover:bg-white text-zinc-900 shadow-zinc-900/20"
-                            : "bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10"
+                        title={isDemo ? "Demo accounts cannot instantiate projects from the Vault" : "Create a new project from this blueprint"}
+                        className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all shadow-xs ${
+                          isDemo
+                            ? isDark
+                              ? "bg-white/[0.04] border border-white/[0.06] text-zinc-600 cursor-not-allowed"
+                              : "bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed"
+                            : isDark
+                            ? "bg-zinc-200 hover:bg-white text-zinc-900 shadow-zinc-900/20 cursor-pointer active:scale-[0.98]"
+                            : "bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/10 cursor-pointer active:scale-[0.98]"
                         }`}
                       >
                         <span>Instantiate Project</span>

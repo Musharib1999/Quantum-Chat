@@ -2235,6 +2235,7 @@ export default function QuantumGuruStudioPage() {
   };
 
     const handleAddFile = (fileName: string) => {
+    if (isDemoUser) return;
     if (!fileName || !fileName.trim()) return;
     const cleanName = fileName.trim();
     if (!activeProject.files.includes(cleanName)) {
@@ -2256,6 +2257,7 @@ export default function QuantumGuruStudioPage() {
   };
 
   const handleCreateProjectFromAlgorithm = (algo: AlgorithmBankItem, projectName: string) => {
+    if (isDemoUser) return;
     const fw = algo.primaryFramework || algo.framework || "dwave";
     const targetFile = "main.py";
     const finalName = projectName.trim() || `my-${algo.slug}`;
@@ -2276,6 +2278,7 @@ export default function QuantumGuruStudioPage() {
   };
 
   const handleCreateProject = async (newProj: ProjectItem, isFromVault: boolean = false) => {
+    if (isDemoUser) return;
     if (!isAuthenticated || !user?.email) {
       if (typeof window !== "undefined") {
         window.location.replace("/login?redirect=/ide");
@@ -2523,6 +2526,7 @@ export default function QuantumGuruStudioPage() {
   };
 
   const handleDeleteProject = async (projectId: string) => {
+    if (isDemoUser) return;
     const target = projects.find((p) => p.id === projectId);
     if (!target) return;
 
@@ -4626,10 +4630,14 @@ Diagnose the exact line number, root cause, and explain how to fix it conceptual
           setShowIssueModal(true);
         }}
         isDark={isDark}
+        isDemo={isDemoUser}
         onToggleTheme={handleToggleTheme}
         activeProject={activeProject}
         onOpenProjectModal={() => setShowProjectModal(true)}
-        onOpenNewProjectModal={() => setShowNewProjectModal(true)}
+        onOpenNewProjectModal={() => {
+          if (isDemoUser) return;
+          setShowNewProjectModal(true);
+        }}
         onOpenAlgorithmStudio={() => setShowAlgorithmStudioModal(true)}
         onOpenDeployModal={() => setIsDeployModalOpen(true)}
         isSynced={isCircuitSynced}
@@ -5161,24 +5169,29 @@ Diagnose the exact line number, root cause, and explain how to fix it conceptual
         projects={projects}
         activeProject={activeProject}
         onSelectProject={handleSelectProject}
-        onOpenNewProject={() => setShowNewProjectModal(true)}
+        onOpenNewProject={() => {
+          if (isDemoUser) return;
+          setShowNewProjectModal(true);
+        }}
         onOpenAlgorithmStudio={() => {
           setShowProjectModal(false);
           setShowAlgorithmStudioModal(true);
         }}
-        onDeleteProject={handleDeleteProject}
+        onDeleteProject={isDemoUser ? undefined : handleDeleteProject}
+        isDemo={isDemoUser}
         isDark={isDark}
       />
 
       {/* New Project Modal */}
       <NewProjectModal
-        isOpen={showNewProjectModal}
+        isOpen={!isDemoUser && showNewProjectModal}
         onClose={() => setShowNewProjectModal(false)}
         onCreateProject={handleCreateProject}
         onOpenAlgorithmStudio={() => {
           setShowNewProjectModal(false);
           setShowAlgorithmStudioModal(true);
         }}
+        isDemo={isDemoUser}
         isDark={isDark}
       />
 
@@ -5187,6 +5200,7 @@ Diagnose the exact line number, root cause, and explain how to fix it conceptual
         isOpen={showAlgorithmStudioModal}
         onClose={() => setShowAlgorithmStudioModal(false)}
         onCreateProjectFromAlgorithm={handleCreateProjectFromAlgorithm}
+        isDemo={isDemoUser}
         isDark={isDark}
       />
 

@@ -53,10 +53,12 @@ interface StudioHeaderProps {
   onStartTour?: () => void;
   onOpenReportIssue?: () => void;
   onOpenDeployModal?: () => void;
+  isDemo?: boolean;
 }
 
 export function StudioHeader({
   isDark,
+  isDemo = false,
   onToggleTheme,
   activeProject,
   onOpenProjectModal,
@@ -320,6 +322,19 @@ export function StudioHeader({
 
       {/* ── RIGHT: Backend Chip (Clean Status) + Action Button + User Profile ── */}
       <div className="flex items-center space-x-2 shrink-0">
+        {isDemo && (
+          <span
+            className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono border ${
+              isDark
+                ? "bg-white/[0.04] border-white/[0.12] text-zinc-400"
+                : "bg-slate-100 border-slate-200 text-slate-600"
+            }`}
+            title="View-only demo account — creating projects, vault instantiation, AI, and simulators are disabled"
+          >
+            Demo · View Only
+          </span>
+        )}
+
         {/* Algorithm Vault Button (Refined Neutral Ghost Pill) */}
         {onOpenAlgorithmStudio && (
           <button
