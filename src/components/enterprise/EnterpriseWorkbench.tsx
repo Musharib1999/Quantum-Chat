@@ -987,7 +987,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
         className={`w-full min-w-0 max-w-full flex-1 min-h-0 ${
           activeTab === "code"
             ? "flex flex-col overflow-hidden p-0"
-            : "overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-5 custom-scrollbar"
+            : "overflow-y-auto overflow-x-hidden px-5 pt-5 pb-6 space-y-5 custom-scrollbar"
         }`}
       >
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
@@ -1026,7 +1026,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
         {/* TAB 1: MODEL                                                                     */}
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
         {activeTab === "model" && (
-          <div className="space-y-7 max-w-4xl">
+          <div className="space-y-6 max-w-4xl">
             {/* Natural-Language Model Audit (hairline status row, expands cleanly) */}
             {modelAudit && modelAudit.lines.length > 0 && onConfirmAudit && (
               <ModelAuditCard
@@ -1926,7 +1926,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
             <div className="space-y-6 max-w-4xl">
               {/* Top Hairline Strategy Header */}
               <div
-                className={`flex flex-wrap items-center justify-between gap-2 pb-3 border-b ${
+                className={`flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b ${
                   isDark ? "border-white/[0.08]" : "border-slate-200"
                 }`}
               >
@@ -2195,9 +2195,13 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
         {/* TAB 4: FEASIBILITY & PRESOLVE                                                    */}
         {/* ════════════════════════════════════════════════════════════════════════════════ */}
         {activeTab === "feasibility" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-mono font-semibold text-slate-900 dark:text-zinc-200">
+          <div className="space-y-6">
+            <div
+              className={`flex items-center justify-between pb-3.5 border-b ${
+                isDark ? "border-white/[0.08]" : "border-slate-200"
+              }`}
+            >
+              <h3 className="text-xs font-sans font-medium text-slate-900 dark:text-zinc-100">
                 Constraint Presolve
               </h3>
 
@@ -2352,7 +2356,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
               style={{
                 backgroundColor: isDark ? "#090A0D" : "#F8FAFC",
               }}
-              className={`w-full min-w-0 h-11 px-3 sm:px-4 border-b flex items-center justify-between text-xs font-mono shrink-0 ${
+              className={`w-full min-w-0 px-5 pt-5 pb-3.5 border-b flex items-center justify-between text-xs font-mono shrink-0 ${
                 isDark ? "border-white/[0.08]" : "border-slate-200"
               }`}
             >
@@ -2747,7 +2751,7 @@ ${feasibilityResults.map((f) => `  - [${f.name}] satisfied: ${f.satisfied}, LHS:
                 <>
                   {/* Top Hairline Verdict Strip (matches Solver tab aesthetic) */}
                   <div
-                    className={`flex flex-wrap items-center justify-between gap-2 pb-3 border-b ${
+                    className={`flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b ${
                       isDark ? "border-white/[0.08]" : "border-slate-200"
                     }`}
                   >
