@@ -55,18 +55,18 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('qg_theme');var m=(t==='light'||t==='dark')?t:'dark';var d=document.documentElement;d.setAttribute('data-theme',m);d.classList.toggle('dark',m==='dark');d.style.colorScheme=m;}catch(e){}})();`,
+            __html: `(function(){try{var p=window.location.pathname||'';var t=p.indexOf('/admin')===0?localStorage.getItem('qg_theme_admin'):null;var m=(t==='light'||t==='dark')?t:'dark';var d=document.documentElement;d.setAttribute('data-theme',m);d.classList.toggle('dark',m==='dark');d.style.colorScheme=m;}catch(e){}})();`,
           }}
         />
       </head>
       <body suppressHydrationWarning className="font-sans antialiased select-none">
-        <ThemeProvider>
-          <AuthProvider>
+        <AuthProvider>
+          <ThemeProvider>
             <ToastProvider>
               {children}
             </ToastProvider>
-          </AuthProvider>
-        </ThemeProvider>
+          </ThemeProvider>
+        </AuthProvider>
       </body>
     </html>
   );

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { usePathname } from "next/navigation";
+import { useAuth } from "./AuthContext";
 
 export type ThemeMode = "light" | "dark";
 
@@ -11,7 +13,9 @@ interface ThemeContextType {
   toggleTheme: () => void;
 }
 
-const STORAGE_KEY = "qg_theme";
+const ADMIN_STORAGE_KEY = "qg_theme_admin";
+const GUEST_STORAGE_KEY = "qg_theme_guest";
+const USER_STORAGE_PREFIX = "qg_theme_user:";
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
@@ -23,53 +27,72 @@ function applyThemeToDom(mode: ThemeMode) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { user } = useAuth();
+
+  // Isolate theme storage strictly per identity:
+  // - /admin* uses its own admin-only key (never affects regular/demo users)
+  // - Authenticated users each get their own email-scoped key
+  // - Unauthenticated/public pages use a separate guest key
+  const storageKey = useMemo(() => {
+    if (pathname?.startsWith("/admin")) {
+      return ADMIN_STORAGE_KEY;
+    }
+    const email = user?.email?.trim().toLowerCase();
+    if (email) {
+      return `${USER_STORAGE_PREFIX}${email}`;
+    }
+    return GUEST_STORAGE_KEY;
+  }, [pathname, user?.email]);
+
   const [theme, setThemeState] = useState<ThemeMode>("dark");
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === "light" || saved === "dark") {
-        setThemeState(saved);
-        applyThemeToDom(saved);
-      } else {
-        applyThemeToDom("dark");
-      }
+      const saved = localStorage.getItem(storageKey);
+      const next: ThemeMode = saved === "light" || saved === "dark" ? saved : "dark";
+      setThemeState(next);
+      applyThemeToDom(next);
     } catch {
+      setThemeState("dark");
       applyThemeToDom("dark");
     }
 
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && (e.newValue === "light" || e.newValue === "dark")) {
+      if (e.key === storageKey && (e.newValue === "light" || e.newValue === "dark")) {
         setThemeState(e.newValue);
         applyThemeToDom(e.newValue);
       }
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [storageKey]);
 
-  const setTheme = useCallback((next: ThemeMode) => {
-    setThemeState(next);
-    applyThemeToDom(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // ignore storage quota errors
-    }
-  }, []);
+  const setTheme = useCallback(
+    (next: ThemeMode) => {
+      setThemeState(next);
+      applyThemeToDom(next);
+      try {
+        localStorage.setItem(storageKey, next);
+      } catch {
+        // ignore storage quota errors
+      }
+    },
+    [storageKey]
+  );
 
   const toggleTheme = useCallback(() => {
     setThemeState((prev) => {
       const next: ThemeMode = prev === "dark" ? "light" : "dark";
       applyThemeToDom(next);
       try {
-        localStorage.setItem(STORAGE_KEY, next);
+        localStorage.setItem(storageKey, next);
       } catch {
         // ignore storage quota errors
       }
       return next;
     });
-  }, []);
+  }, [storageKey]);
 
   return (
     <ThemeContext.Provider value={{ theme, isDark: theme === "dark", setTheme, toggleTheme }}>

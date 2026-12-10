@@ -5,6 +5,7 @@ import { getBackendUrl } from '@/lib/backend';
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import Link from 'next/link';
 import { 
   Search, 
@@ -877,24 +878,7 @@ const PREBUILT_WORKFLOWS = [
 ];
 
 export default function QuantumMarketplacePage() {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const isDark = theme === 'dark';
-
-  // Load theme preference on mount
-  React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedTheme = localStorage.getItem('qg_theme') as 'dark' | 'light' | null;
-      if (savedTheme) setTheme(savedTheme);
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    const nextTheme = isDark ? 'light' : 'dark';
-    setTheme(nextTheme);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('qg_theme', nextTheme);
-    }
-  };
+  const { isDark, toggleTheme } = useTheme();
 
   // 10% Toned-Down Color System (Zero Bold, Clean Contrast)
   const colors = {
