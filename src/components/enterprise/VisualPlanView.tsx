@@ -32,6 +32,8 @@ export interface VisualPlanViewProps {
   feasibilityResults: FeasibilityCheckResult[];
   execution?: SolverExecution | null;
   penaltyLambda?: number;
+  quboCode?: string;
+  ortoolsCode?: string;
   onReSolve: () => void;
   isSolving: boolean;
   auditConfirmedAt?: number | null;
@@ -401,6 +403,8 @@ export function VisualPlanView({
   feasibilityResults,
   execution,
   penaltyLambda,
+  quboCode = "",
+  ortoolsCode = "",
   onReSolve,
   isSolving,
   auditConfirmedAt = null,
@@ -1154,6 +1158,8 @@ export function VisualPlanView({
                 feasibilityResults,
                 execution,
                 penaltyLambda,
+                quboCode,
+                ortoolsCode,
                 selectedRows,
                 excludedCount: Math.max(0, decisionItems.length - selectedRows.length),
                 archetypeLabel: archetypeLabel[archetype],
