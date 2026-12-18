@@ -1,0 +1,100 @@
+kb_id: india_certin_rbi_pqc
+jurisdiction: INDIA
+name: India PQC Migration Guidance (CERT-In CBOM/QBOM, RBI Q-SAFE/SETU, DST/NQM)
+version: "2025.2-draft"
+publication_date: "2025-01-01"
+primary_source_url: "https://www.cert-in.org.in/"
+review_status: pending_internal_review
+reviewer: null
+reviewed_at: null
+disclaimer: "India PQC dates are compiled from secondary summaries of CERT-In, DST/NQM, TEC, and RBI Q-SAFE/SETU guidance. All dates MUST be confirmed against primary RBI/SEBI/CERT-In circulars by an internal reviewer before customer delivery."
+sector_applicability: [fintech, logistics, manufacturing, general]
+key_milestones:
+  bfsi_cbom_inventory_target: "2027-12-31"
+  bfsi_high_priority_migration_target: "2028-12-31"
+  cii_full_pqc_target: "2029-12-31"
+  general_enterprise_pqc_target: "2033-12-31"
+algorithm_rules:
+  - algorithm_family: ML-KEM
+    min_key_bits_or_param: ML-KEM-768
+    purposes: [key_exchange]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "Hybrid classical + ML-KEM-768/1024 (per TEC/CERT-In hybrid guidance)"
+    section_ref: "India TEC / CERT-In Hybrid PQC Guidance (Pending primary check)"
+    rationale: "NIST-standardized ML-KEM in hybrid mode is recommended during India's transition."
+
+  - algorithm_family: ML-DSA
+    min_key_bits_or_param: ML-DSA-65
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "ML-DSA-65/87"
+    section_ref: "India PQC Transition Guidance (Pending primary check)"
+    rationale: "ML-DSA aligns with NIST-referenced PQC signature recommendations in India."
+
+  - algorithm_family: AES
+    min_key_bits_or_param: "256"
+    purposes: [symmetric_encryption]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "AES-256"
+    section_ref: "CERT-In / RBI Cryptographic Hygiene"
+    rationale: "AES-256 is quantum-resistant for symmetric data-at-rest and data-in-transit protection."
+
+  - algorithm_family: RSA
+    purposes: [key_exchange, digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2027-12-31"
+    deprecated_after: "2028-12-31"
+    disallowed_after: "2029-12-31"
+    exclusive_use_by_category:
+      payment_api: "2028-12-31"
+      core_banking: "2028-12-31"
+      hsm_kms: "2028-12-31"
+      messaging_swift_edi: "2028-12-31"
+      archive_database: "2029-12-31"
+      web_server_cloud: "2029-12-31"
+    recommended_replacement: "Hybrid ML-KEM (key exchange) / ML-DSA (signatures) + CERT-In CBOM tracking"
+    section_ref: "RBI Q-SAFE/SETU & DST CII Target Track (Pending primary circular confirmation)"
+    rationale: "BFSI falls under Critical Information Infrastructure (CII) with accelerated inventory (2027) and migration (2028-2029) targets."
+
+  - algorithm_family: ECDSA
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2027-12-31"
+    deprecated_after: "2028-12-31"
+    disallowed_after: "2029-12-31"
+    exclusive_use_by_category:
+      payment_api: "2028-12-31"
+      core_banking: "2028-12-31"
+      hsm_kms: "2028-12-31"
+    recommended_replacement: "ML-DSA-65/87"
+    section_ref: "RBI Q-SAFE/SETU Target Track (Pending primary confirmation)"
+    rationale: "Quantum-vulnerable ECDSA signatures in BFSI CII target migration by 2028-2029."
+
+  - algorithm_family: ECDH
+    purposes: [key_exchange]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2027-12-31"
+    deprecated_after: "2028-12-31"
+    disallowed_after: "2029-12-31"
+    exclusive_use_by_category:
+      payment_api: "2028-12-31"
+      core_banking: "2028-12-31"
+      networking_vpn: "2028-12-31"
+    recommended_replacement: "Hybrid X25519+ML-KEM-768"
+    section_ref: "TEC / RBI Q-SAFE Target Track (Pending primary confirmation)"
+    rationale: "Classical ECDH key exchange in BFSI exposes long-lived financial data to HNDL."
+
+  - algorithm_family: 3DES
+    purposes: [symmetric_encryption]
+    quantum_vulnerable: true
+    status_now: non_compliant
+    disallowed_after: "2023-12-31"
+    recommended_replacement: "AES-256-GCM"
+    section_ref: "RBI / PCI DSS Cryptographic Controls"
+    rationale: "3DES is already non-compliant in modern BFSI deployments."

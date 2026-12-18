@@ -1,0 +1,117 @@
+kb_id: nist_pqc_ir8547
+jurisdiction: US_NIST
+name: NIST PQC Standards (FIPS 203/204/205, SP 800-208) & IR 8547 Transition
+version: "2026.10"
+publication_date: "2024-08-13"
+primary_source_url: "https://csrc.nist.gov/projects/post-quantum-cryptography"
+review_status: pending_internal_review
+reviewer: null
+reviewed_at: null
+sector_applicability: [fintech, logistics, manufacturing, general]
+key_milestones:
+  fips_203_204_205_published: "2024-08-13"
+  classical_public_key_deprecated: "2030-12-31"
+  classical_public_key_disallowed: "2035-12-31"
+algorithm_rules:
+  - algorithm_family: ML-KEM
+    min_key_bits_or_param: ML-KEM-768
+    purposes: [key_exchange]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "ML-KEM-768 (default) or ML-KEM-1024"
+    section_ref: "NIST FIPS 203"
+    rationale: "ML-KEM is NIST's primary standardized KEM (FIPS 203); ML-KEM-768 is the default parameter set."
+
+  - algorithm_family: ML-DSA
+    min_key_bits_or_param: ML-DSA-65
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "ML-DSA-65 or ML-DSA-87"
+    section_ref: "NIST FIPS 204"
+    rationale: "ML-DSA is NIST's primary standardized digital signature algorithm (FIPS 204)."
+
+  - algorithm_family: SLH-DSA
+    min_key_bits_or_param: SLH-DSA-128s
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "SLH-DSA (FIPS 205)"
+    section_ref: "NIST FIPS 205"
+    rationale: "SLH-DSA (SPHINCS+) is NIST's stateless hash-based signature standard."
+
+  - algorithm_family: AES
+    min_key_bits_or_param: "128"
+    purposes: [symmetric_encryption]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "AES-256 (recommended for long-term HNDL margin)"
+    section_ref: "NIST SP 800-131A / IR 8547"
+    rationale: "AES-128/192/256 remain approved; AES-256 is preferred for long-lived financial confidentiality."
+
+  - algorithm_family: SHA2
+    min_key_bits_or_param: "256"
+    purposes: [hashing]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "SHA-256 / SHA-384 / SHA-512"
+    section_ref: "NIST FIPS 180-4 / IR 8547"
+    rationale: "SHA-256 and above remain approved under NIST PQC transition guidance."
+
+  - algorithm_family: RSA
+    purposes: [key_exchange, digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2035-12-31"
+    recommended_replacement: "ML-KEM-768/1024 (FIPS 203) or ML-DSA-65/87 (FIPS 204)"
+    section_ref: "NIST IR 8547 (Verify final publication against nist.gov)"
+    rationale: "Classical RSA (all key lengths) is scheduled for deprecation after 2030 and disallowance after 2035."
+
+  - algorithm_family: ECDSA
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2035-12-31"
+    recommended_replacement: "ML-DSA-65/87 (FIPS 204) or SLH-DSA (FIPS 205)"
+    section_ref: "NIST IR 8547"
+    rationale: "ECDSA is quantum-vulnerable and scheduled for deprecation after 2030 and disallowance after 2035."
+
+  - algorithm_family: ECDH
+    purposes: [key_exchange]
+    quantum_vulnerable: true
+    status_now: transitional
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2035-12-31"
+    recommended_replacement: "Hybrid X25519+ML-KEM-768 or pure ML-KEM-768/1024"
+    section_ref: "NIST IR 8547"
+    rationale: "ECDH / X25519 is vulnerable to HNDL interception and scheduled for deprecation after 2030."
+
+  - algorithm_family: EdDSA
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2035-12-31"
+    recommended_replacement: "ML-DSA-65/87 (FIPS 204)"
+    section_ref: "NIST IR 8547"
+    rationale: "Ed25519 / Ed448 signatures are quantum-vulnerable under Shor's algorithm."
+
+  - algorithm_family: 3DES
+    purposes: [symmetric_encryption]
+    quantum_vulnerable: true
+    status_now: non_compliant
+    disallowed_after: "2023-12-31"
+    recommended_replacement: "AES-256-GCM"
+    section_ref: "NIST SP 800-131A Rev 2"
+    rationale: "3DES was disallowed by NIST after 2023."
+
+  - algorithm_family: SHA1
+    purposes: [hashing]
+    quantum_vulnerable: true
+    status_now: non_compliant
+    disallowed_after: "2030-12-31"
+    recommended_replacement: "SHA-256 / SHA-384"
+    section_ref: "NIST SP 800-131A"
+    rationale: "SHA-1 is disallowed for digital signature generation and deprecated for legacy verification."

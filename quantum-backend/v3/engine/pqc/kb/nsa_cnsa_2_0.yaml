@@ -1,0 +1,151 @@
+kb_id: nsa_cnsa_2_0
+jurisdiction: US_NSA
+name: NSA Commercial National Security Algorithm Suite 2.0 (CNSA 2.0)
+version: "2.0"
+publication_date: "2022-09-07"
+primary_source_url: "https://media.defense.gov/2022/Sep/07/2003071834/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS_.PDF"
+review_status: pending_internal_review
+reviewer: null
+reviewed_at: null
+sector_applicability: [fintech, logistics, manufacturing, general]
+key_milestones:
+  new_acquisitions_compliant: "2027-01-01"
+  software_firmware_signing_exclusive: "2030-12-31"
+  networking_equipment_exclusive: "2030-12-31"
+  web_browsers_servers_cloud_exclusive: "2033-12-31"
+  operating_systems_exclusive: "2033-12-31"
+algorithm_rules:
+  - algorithm_family: ML-KEM
+    min_key_bits_or_param: ML-KEM-1024
+    purposes: [key_exchange]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: ML-KEM-1024
+    section_ref: "CNSA 2.0 Table 1 (Key Establishment)"
+    rationale: "ML-KEM-1024 (FIPS 203 Category 5) is the NSA CNSA 2.0 approved key establishment algorithm."
+
+  - algorithm_family: ML-DSA
+    min_key_bits_or_param: ML-DSA-87
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: ML-DSA-87
+    section_ref: "CNSA 2.0 Table 1 (Digital Signatures)"
+    rationale: "ML-DSA-87 (FIPS 204 Category 5) is the NSA CNSA 2.0 approved general digital signature algorithm."
+
+  - algorithm_family: LMS
+    min_key_bits_or_param: LMS-SHA256
+    purposes: [digital_signature]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: LMS / XMSS (SP 800-208)
+    section_ref: "CNSA 2.0 Software & Firmware Signing"
+    rationale: "Stateful hash-based signatures (LMS/XMSS) are CNSA 2.0 approved for software and firmware signing."
+
+  - algorithm_family: XMSS
+    min_key_bits_or_param: XMSS-SHA256
+    purposes: [digital_signature]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: LMS / XMSS (SP 800-208)
+    section_ref: "CNSA 2.0 Software & Firmware Signing"
+    rationale: "XMSS (SP 800-208) is CNSA 2.0 approved for software and firmware signing."
+
+  - algorithm_family: AES
+    min_key_bits_or_param: "256"
+    purposes: [symmetric_encryption]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: AES-256
+    section_ref: "CNSA 2.0 Symmetric Encryption"
+    rationale: "AES-256 is quantum-resistant against Grover's algorithm and required by CNSA 2.0 (AES-128 does not meet CNSA 2.0)."
+
+  - algorithm_family: SHA2
+    min_key_bits_or_param: "384"
+    purposes: [hashing]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: SHA-384 or SHA-512
+    section_ref: "CNSA 2.0 Hashing"
+    rationale: "SHA-384 and SHA-512 meet CNSA 2.0 hash strength requirements."
+
+  - algorithm_family: RSA
+    purposes: [key_exchange, digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2025-01-01"
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2033-12-31"
+    exclusive_use_by_category:
+      software_firmware_signing: "2030-12-31"
+      networking_vpn: "2030-12-31"
+      web_server_cloud: "2033-12-31"
+      payment_api: "2033-12-31"
+      core_banking: "2030-12-31"
+      hsm_kms: "2030-12-31"
+      operating_system: "2033-12-31"
+    recommended_replacement: "ML-KEM-1024 (key exchange) / ML-DSA-87 or LMS (signatures)"
+    section_ref: "CNSA 2.0 Transition Timeline"
+    rationale: "RSA of any key length is broken by Shor's algorithm and phased out under CNSA 2.0 exclusive-use deadlines."
+
+  - algorithm_family: ECDSA
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2025-01-01"
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2033-12-31"
+    exclusive_use_by_category:
+      software_firmware_signing: "2030-12-31"
+      networking_vpn: "2030-12-31"
+      web_server_cloud: "2033-12-31"
+      payment_api: "2033-12-31"
+      core_banking: "2030-12-31"
+      hsm_kms: "2030-12-31"
+    recommended_replacement: "ML-DSA-87 (FIPS 204)"
+    section_ref: "CNSA 2.0 Transition Timeline"
+    rationale: "ECDSA is vulnerable to Shor's algorithm and must transition to ML-DSA-87 under CNSA 2.0."
+
+  - algorithm_family: ECDH
+    purposes: [key_exchange]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2025-01-01"
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2033-12-31"
+    exclusive_use_by_category:
+      networking_vpn: "2030-12-31"
+      web_server_cloud: "2033-12-31"
+      payment_api: "2033-12-31"
+    recommended_replacement: "ML-KEM-1024 (FIPS 203)"
+    section_ref: "CNSA 2.0 Transition Timeline"
+    rationale: "ECDH / X25519 key exchange is vulnerable to Harvest-Now-Decrypt-Later (HNDL) attacks."
+
+  - algorithm_family: EdDSA
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2025-01-01"
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2033-12-31"
+    recommended_replacement: "ML-DSA-87 (FIPS 204)"
+    section_ref: "CNSA 2.0 Transition Timeline"
+    rationale: "Ed25519/Ed448 signatures are elliptic-curve based and quantum-vulnerable."
+
+  - algorithm_family: 3DES
+    purposes: [symmetric_encryption]
+    quantum_vulnerable: true
+    status_now: non_compliant
+    disallowed_after: "2023-12-31"
+    recommended_replacement: "AES-256-GCM"
+    section_ref: "CNSA 2.0 Legacy Disallowances"
+    rationale: "3DES is already disallowed classically and under CNSA 2.0."
+
+  - algorithm_family: SHA1
+    purposes: [hashing]
+    quantum_vulnerable: true
+    status_now: non_compliant
+    disallowed_after: "2020-12-31"
+    recommended_replacement: "SHA-384 or SHA-512"
+    section_ref: "CNSA 2.0 Legacy Disallowances"
+    rationale: "SHA-1 is cryptographically broken and prohibited."

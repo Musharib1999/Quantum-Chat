@@ -661,6 +661,125 @@ async def engine_connectors_egress(request: EgressExportRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Egress export failed: {str(e)}")
 
+
+# ── PQC Readiness Assessment & Migration Roadmap Endpoints (Fintech-first v1) ──
+
+class PqcImportRequest(BaseModel):
+    cbom_json: Optional[Dict[str, Any]] = None
+    csv_text: Optional[str] = None
+    xlsx_base64: Optional[str] = None
+    tls_scan_json: Optional[Any] = None
+    sector: str = "fintech"
+    organization_name: str = "Enterprise Organization"
+
+
+@app.get("/engine/pqc/kbs")
+async def engine_pqc_kbs():
+    """Return all loaded versioned PQC Standards Knowledge Bases + linter health."""
+    from .pqc.kb_loader import lint_kbs, load_all_kbs
+    passed, lint_errors = lint_kbs()
+    kbs = load_all_kbs()
+    return {
+        "lint_passed": passed,
+        "lint_errors": lint_errors,
+        "knowledge_bases": [
+            {
+                "kb_id": kb.kb_id,
+                "jurisdiction": kb.jurisdiction,
+                "name": kb.name,
+                "version": kb.version,
+                "publication_date": kb.publication_date.isoformat(),
+                "primary_source_url": kb.primary_source_url,
+                "review_status": kb.review_status,
+                "reviewer": kb.reviewer,
+                "reviewed_at": kb.reviewed_at.isoformat() if kb.reviewed_at else None,
+                "rule_count": len(kb.algorithm_rules),
+                "key_milestones": kb.key_milestones,
+                "disclaimer": kb.disclaimer,
+            }
+            for kb in kbs.values()
+        ],
+    }
+
+
+@app.post("/engine/pqc/import")
+async def engine_pqc_import(request: PqcImportRequest):
+    """Import evidence from CycloneDX CBOM JSON, CSV, Excel (.xlsx), or TLS scan JSON."""
+    import base64
+    from .pqc.ingestion import (
+        export_cyclonedx_cbom,
+        import_cyclonedx_cbom,
+        import_pqc_csv,
+        import_pqc_xlsx,
+        import_tls_scan_json,
+    )
+    try:
+        sector = request.sector if request.sector in ("fintech", "logistics", "manufacturing", "general") else "fintech"
+        if request.cbom_json is not None:
+            assets, errs = import_cyclonedx_cbom(request.cbom_json, sector=sector)  # type: ignore
+        elif request.xlsx_base64:
+            assets, errs = import_pqc_xlsx(base64.b64decode(request.xlsx_base64), sector=sector)  # type: ignore
+        elif request.csv_text:
+            assets, errs = import_pqc_csv(request.csv_text, sector=sector)  # type: ignore
+        elif request.tls_scan_json is not None:
+            assets, errs = import_tls_scan_json(request.tls_scan_json, sector=sector)  # type: ignore
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide one of 'cbom_json', 'xlsx_base64', 'csv_text', or 'tls_scan_json'.",
+            )
+        return {
+            "valid": len(errs) == 0,
+            "errors": [e.model_dump() for e in errs],
+            "assets": [a.model_dump(mode="json") for a in assets],
+            "cbom": export_cyclonedx_cbom(request.organization_name, assets) if assets else None,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"PQC evidence import failed: {str(e)}")
+
+
+@app.post("/engine/pqc/assess")
+async def engine_pqc_assess(payload: Dict[str, Any]):
+    """Run deterministic standards-based PQC readiness assessment + Mosca HNDL scoring."""
+    from .pqc.evaluator import evaluate_pqc_posture
+    from .pqc.schema import PqcAssessmentRequest
+    try:
+        req = PqcAssessmentRequest.model_validate(payload)
+    except Exception as e:
+        raise HTTPException(status_code=422, detail=f"Invalid PqcAssessmentRequest: {str(e)}")
+    result = evaluate_pqc_posture(req)
+    return result.model_dump(mode="json")
+
+
+@app.post("/engine/pqc/roadmap")
+async def engine_pqc_roadmap(payload: Dict[str, Any]):
+    """Optimize PQC migration roadmap natively with Google OR-Tools CP-SAT."""
+    from starlette.concurrency import run_in_threadpool
+    from .pqc.roadmap_optimizer import optimize_pqc_roadmap
+    from .pqc.schema import RoadmapOptimizerRequest
+    try:
+        req = RoadmapOptimizerRequest.model_validate(payload)
+    except Exception as e:
+        raise HTTPException(status_code=422, detail=f"Invalid RoadmapOptimizerRequest: {str(e)}")
+    result = await run_in_threadpool(optimize_pqc_roadmap, req)
+    return result.model_dump(mode="json")
+
+
+@app.get("/engine/pqc/template")
+async def engine_pqc_template():
+    """Return a pre-filled sample Fintech cryptographic inventory .xlsx template (base64)."""
+    import base64
+    from .pqc.ingestion import generate_fintech_sample_xlsx
+    raw = generate_fintech_sample_xlsx()
+    return {
+        "format": "xlsx",
+        "filename": "fintech_pqc_inventory_template.xlsx",
+        "content_base64": base64.b64encode(raw).decode("ascii"),
+    }
+
+
 if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("ENGINE_PORT", 8003))

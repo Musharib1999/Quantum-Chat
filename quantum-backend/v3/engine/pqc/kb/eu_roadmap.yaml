@@ -1,0 +1,100 @@
+kb_id: eu_pqc_roadmap_dora
+jurisdiction: EU
+name: EU Coordinated PQC Implementation Roadmap (Rec. 2024/1101, NIS CG & DORA)
+version: "2025.1"
+publication_date: "2025-06-23"
+primary_source_url: "https://digital-strategy.ec.europa.eu/en/policies/post-quantum-cryptography"
+review_status: pending_internal_review
+reviewer: null
+reviewed_at: null
+sector_applicability: [fintech, logistics, manufacturing, general]
+key_milestones:
+  cbom_inventory_and_risk_analysis: "2026-12-31"
+  high_risk_use_cases_migrated: "2030-12-31"
+  medium_risk_use_cases_migrated: "2035-12-31"
+algorithm_rules:
+  - algorithm_family: ML-KEM
+    min_key_bits_or_param: ML-KEM-768
+    purposes: [key_exchange]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "Hybrid classical + ML-KEM-768/1024 (per BSI/ANSSI/EU guidance)"
+    section_ref: "EU PQC Roadmap — Hybrid Transition"
+    rationale: "ML-KEM (especially in hybrid mode during transition) aligns with EU Member State guidance."
+
+  - algorithm_family: ML-DSA
+    min_key_bits_or_param: ML-DSA-65
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "ML-DSA-65/87 (hybrid or standalone)"
+    section_ref: "EU PQC Roadmap"
+    rationale: "ML-DSA aligns with EU PQC signature transition milestones."
+
+  - algorithm_family: AES
+    min_key_bits_or_param: "256"
+    purposes: [symmetric_encryption]
+    quantum_vulnerable: false
+    status_now: compliant
+    recommended_replacement: "AES-256"
+    section_ref: "EU DORA / BSI TR-02102"
+    rationale: "AES-256 satisfies long-term symmetric confidentiality under EU financial resilience guidance."
+
+  - algorithm_family: RSA
+    purposes: [key_exchange, digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2026-12-31"
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2035-12-31"
+    exclusive_use_by_category:
+      payment_api: "2030-12-31"
+      core_banking: "2030-12-31"
+      hsm_kms: "2030-12-31"
+      archive_database: "2030-12-31"
+      messaging_swift_edi: "2030-12-31"
+      software_firmware_signing: "2030-12-31"
+      web_server_cloud: "2035-12-31"
+    recommended_replacement: "Hybrid X25519+ML-KEM-768 (TLS) / ML-DSA-65/87 (signatures)"
+    section_ref: "EU PQC Roadmap (High-Risk 2030 / Medium-Risk 2035) + DORA Art. 9"
+    rationale: "High-risk financial & critical infrastructure assets must migrate off RSA by 2030; CBOM inventory due end-2026."
+
+  - algorithm_family: ECDSA
+    purposes: [digital_signature, certificate_identity]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2026-12-31"
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2035-12-31"
+    exclusive_use_by_category:
+      payment_api: "2030-12-31"
+      core_banking: "2030-12-31"
+      hsm_kms: "2030-12-31"
+      messaging_swift_edi: "2030-12-31"
+    recommended_replacement: "ML-DSA-65/87"
+    section_ref: "EU PQC Roadmap + DORA"
+    rationale: "High-risk financial signature use cases must migrate off ECDSA by 2030."
+
+  - algorithm_family: ECDH
+    purposes: [key_exchange]
+    quantum_vulnerable: true
+    status_now: transitional
+    support_prefer_date: "2026-12-31"
+    deprecated_after: "2030-12-31"
+    disallowed_after: "2035-12-31"
+    exclusive_use_by_category:
+      payment_api: "2030-12-31"
+      core_banking: "2030-12-31"
+      networking_vpn: "2030-12-31"
+    recommended_replacement: "Hybrid X25519+ML-KEM-768"
+    section_ref: "EU PQC Roadmap (HNDL High-Risk)"
+    rationale: "Classical ECDH exposes financial traffic to HNDL; high-risk EU financial channels target 2030 migration."
+
+  - algorithm_family: 3DES
+    purposes: [symmetric_encryption]
+    quantum_vulnerable: true
+    status_now: non_compliant
+    disallowed_after: "2023-12-31"
+    recommended_replacement: "AES-256-GCM"
+    section_ref: "EU DORA / BSI TR-02102"
+    rationale: "3DES is non-compliant for modern financial operations."

@@ -1301,3 +1301,76 @@ async def proxy_connectors_egress(req: dict):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Egress proxy failure: {str(e)}")
+
+
+# =========================================================================
+# PQC READINESS ASSESSMENT & MIGRATION ROADMAP PROXIES (Fintech-first v1)
+# =========================================================================
+@app.get("/v3/enterprise/pqc/kbs")
+async def proxy_pqc_kbs():
+    try:
+        async with get_engine_client(timeout=30.0) as client:
+            resp = await client.get(_engine_url("/engine/pqc/kbs"))
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"PQC KB proxy failure: {str(e)}")
+
+
+@app.post("/v3/enterprise/pqc/import")
+async def proxy_pqc_import(req: dict):
+    try:
+        async with get_engine_client(timeout=30.0) as client:
+            resp = await client.post(_engine_url("/engine/pqc/import"), json=req)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"PQC import proxy failure: {str(e)}")
+
+
+@app.post("/v3/enterprise/pqc/assess")
+async def proxy_pqc_assess(req: dict):
+    try:
+        async with get_engine_client(timeout=30.0) as client:
+            resp = await client.post(_engine_url("/engine/pqc/assess"), json=req)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"PQC assess proxy failure: {str(e)}")
+
+
+@app.post("/v3/enterprise/pqc/roadmap")
+async def proxy_pqc_roadmap(req: dict):
+    try:
+        async with get_engine_client(timeout=120.0) as client:
+            resp = await client.post(_engine_url("/engine/pqc/roadmap"), json=req)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"PQC roadmap proxy failure: {str(e)}")
+
+
+@app.get("/v3/enterprise/pqc/template")
+async def proxy_pqc_template():
+    try:
+        async with get_engine_client(timeout=30.0) as client:
+            resp = await client.get(_engine_url("/engine/pqc/template"))
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"PQC template proxy failure: {str(e)}")
