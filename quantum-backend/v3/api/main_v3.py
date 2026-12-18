@@ -1301,3 +1301,77 @@ async def proxy_connectors_egress(req: dict):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Egress proxy failure: {str(e)}")
+
+
+# =========================================================================
+# RESTAURANT & WORKFORCE ROSTERING PROXIES (P0 Native CP-SAT)
+# =========================================================================
+@app.post("/v3/enterprise/roster/validate")
+async def proxy_roster_validate(req: dict):
+    try:
+        async with get_engine_client(timeout=30.0) as client:
+            resp = await client.post(_engine_url("/engine/roster/validate"), json=req)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Roster validate proxy failure: {str(e)}")
+
+
+@app.post("/v3/enterprise/roster/import")
+async def proxy_roster_import(req: dict):
+    try:
+        async with get_engine_client(timeout=30.0) as client:
+            resp = await client.post(_engine_url("/engine/roster/import"), json=req)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Roster import proxy failure: {str(e)}")
+
+
+@app.post("/v3/enterprise/roster/solve")
+async def proxy_roster_solve(req: dict):
+    try:
+        # Allow generous timeout for configurable CP-SAT budgets up to 120s+
+        async with get_engine_client(timeout=180.0) as client:
+            resp = await client.post(_engine_url("/engine/roster/solve"), json=req)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Roster solve proxy failure: {str(e)}")
+
+
+@app.post("/v3/enterprise/roster/export")
+async def proxy_roster_export(req: dict):
+    try:
+        async with get_engine_client(timeout=30.0) as client:
+            resp = await client.post(_engine_url("/engine/roster/export"), json=req)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Roster export proxy failure: {str(e)}")
+
+
+@app.get("/v3/enterprise/roster/template")
+async def proxy_roster_template(num_employees: int = 30):
+    try:
+        async with get_engine_client(timeout=30.0) as client:
+            resp = await client.get(_engine_url(f"/engine/roster/template?num_employees={num_employees}"))
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=resp.text)
+            return resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Roster template proxy failure: {str(e)}")

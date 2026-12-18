@@ -661,6 +661,167 @@ async def engine_connectors_egress(request: EgressExportRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Egress export failed: {str(e)}")
 
+
+# ── Restaurant & Workforce Rostering Endpoints (P0 Native CP-SAT) ──────────────
+
+class RosterImportRequest(BaseModel):
+    xlsx_base64: Optional[str] = None
+    employees_csv: Optional[str] = None
+    shifts_csv: Optional[str] = None
+    demand_csv: Optional[str] = None
+    availability_csv: Optional[str] = None
+    store: Optional[Dict[str, Any]] = None
+    rules: Optional[Dict[str, Any]] = None
+    solver: Optional[Dict[str, Any]] = None
+
+
+class RosterExportRequest(BaseModel):
+    problem: Dict[str, Any]
+    result: Dict[str, Any]
+    format: str = "xlsx"  # xlsx | csv | coverage_csv
+
+
+@app.post("/engine/roster/validate")
+async def engine_roster_validate(payload: Dict[str, Any]):
+    """Validate a canonical RosterProblemInput JSON payload."""
+    from .compiler.roster_schema import RosterProblemInput
+    from .connectors.roster_io import validate_roster_problem
+    try:
+        problem = RosterProblemInput.model_validate(payload)
+    except Exception as e:
+        return {"valid": False, "errors": [{"sheet": "Schema", "row": 0, "field": "root", "message": str(e)}]}
+    errs = validate_roster_problem(problem)
+    return {
+        "valid": len(errs) == 0,
+        "errors": [e.model_dump() for e in errs],
+        "summary": {
+            "employees": len(problem.employees),
+            "shifts": len(problem.shifts),
+            "roles": len(problem.roles),
+            "horizon_days": problem.store.horizon_days,
+            "demand_buckets": len(problem.demand_buckets),
+            "shift_cover": len(problem.shift_cover),
+        },
+    }
+
+
+@app.post("/engine/roster/import")
+async def engine_roster_import(request: RosterImportRequest):
+    """Deterministically import multi-sheet .xlsx (base64) or CSVs into RosterProblemInput."""
+    import base64
+    from .connectors.roster_io import import_roster_from_csvs, import_roster_from_xlsx
+    try:
+        if request.xlsx_base64:
+            raw_bytes = base64.b64decode(request.xlsx_base64)
+            problem, errs = import_roster_from_xlsx(
+                raw_bytes,
+                store_dict=request.store,
+                rules_dict=request.rules,
+                solver_dict=request.solver,
+            )
+        elif request.employees_csv and request.shifts_csv and request.demand_csv:
+            problem, errs = import_roster_from_csvs(
+                employees_csv=request.employees_csv,
+                shifts_csv=request.shifts_csv,
+                demand_csv=request.demand_csv,
+                availability_csv=request.availability_csv,
+                store_dict=request.store,
+                rules_dict=request.rules,
+                solver_dict=request.solver,
+            )
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide either 'xlsx_base64' or all three of 'employees_csv', 'shifts_csv', 'demand_csv'.",
+            )
+        return {
+            "valid": len(errs) == 0 and problem is not None,
+            "errors": [e.model_dump() for e in errs],
+            "problem": problem.model_dump() if problem is not None else None,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Roster import failed: {str(e)}")
+
+
+@app.post("/engine/roster/solve")
+async def engine_roster_solve(payload: Dict[str, Any]):
+    """Solve a canonical RosterProblemInput natively with Google OR-Tools CP-SAT."""
+    from starlette.concurrency import run_in_threadpool
+    from .compiler.roster_schema import RosterProblemInput
+    from .compiler.backends.roster_cpsat import solve_roster_cpsat
+    from .connectors.roster_io import validate_roster_problem
+    try:
+        problem = RosterProblemInput.model_validate(payload)
+    except Exception as e:
+        raise HTTPException(status_code=422, detail=f"Invalid RosterProblemInput: {str(e)}")
+
+    errs = validate_roster_problem(problem)
+    if errs:
+        raise HTTPException(status_code=422, detail={"errors": [e.model_dump() for e in errs]})
+
+    result = await run_in_threadpool(solve_roster_cpsat, problem)
+    return result.model_dump()
+
+
+@app.post("/engine/roster/export")
+async def engine_roster_export(request: RosterExportRequest):
+    """Export a solved roster to publish-ready CSV, Coverage Audit CSV, or multi-sheet .xlsx."""
+    import base64
+    from .compiler.roster_schema import RosterProblemInput, RosterSolveResult
+    from .connectors.roster_io import (
+        export_coverage_csv,
+        export_roster_grid_csv,
+        export_roster_xlsx,
+    )
+    try:
+        problem = RosterProblemInput.model_validate(request.problem)
+        result = RosterSolveResult.model_validate(request.result)
+        fmt = request.format.strip().lower()
+        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", problem.store.store_id or "store")
+        if fmt == "csv":
+            return {
+                "format": "csv",
+                "filename": f"{slug}_weekly_roster.csv",
+                "content": export_roster_grid_csv(problem, result),
+            }
+        elif fmt == "coverage_csv":
+            return {
+                "format": "csv",
+                "filename": f"{slug}_coverage_audit.csv",
+                "content": export_coverage_csv(problem, result),
+            }
+        elif fmt == "xlsx":
+            raw = export_roster_xlsx(problem, result)
+            return {
+                "format": "xlsx",
+                "filename": f"{slug}_weekly_roster.xlsx",
+                "content_base64": base64.b64encode(raw).decode("ascii"),
+            }
+        else:
+            raise HTTPException(status_code=400, detail=f"Unsupported roster export format: {request.format}")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Roster export failed: {str(e)}")
+
+
+@app.get("/engine/roster/template")
+async def engine_roster_template(num_employees: int = 30):
+    """Return a pre-filled sample restaurant chain .xlsx template (base64)."""
+    import base64
+    from .connectors.roster_io import build_sample_restaurant_problem, generate_sample_xlsx_from_problem
+    n = max(5, min(100, num_employees))
+    prob = build_sample_restaurant_problem(num_employees=n, seed=42)
+    raw = generate_sample_xlsx_from_problem(prob)
+    return {
+        "format": "xlsx",
+        "filename": f"restaurant_roster_template_{n}_staff.xlsx",
+        "content_base64": base64.b64encode(raw).decode("ascii"),
+    }
+
+
 if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("ENGINE_PORT", 8003))
