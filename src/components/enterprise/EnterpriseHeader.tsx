@@ -213,6 +213,21 @@ export function EnterpriseHeader({
               Workbench
             </button>
             <button
+              onClick={() => onSelectSurfaceMode("pqc")}
+              className={`px-2.5 py-1 rounded-md transition-all font-medium cursor-pointer ${
+                surfaceMode === "pqc"
+                  ? isDark
+                    ? "bg-white/[0.12] text-white shadow-xs"
+                    : "bg-white text-[#3730A3] font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-[#4F46E5]/15"
+                  : isDark
+                  ? "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                  : "text-[#64748B] hover:text-[#1E293B] hover:bg-white/60"
+              }`}
+              title="Post-Quantum Cryptography Readiness Assessment & Migration Roadmap"
+            >
+              PQC Audit
+            </button>
+            <button
               onClick={() => onSelectSurfaceMode("deploy")}
               className={`px-2.5 py-1 rounded-md transition-all font-medium cursor-pointer ${
                 surfaceMode === "deploy"

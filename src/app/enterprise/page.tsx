@@ -25,6 +25,10 @@ const EnterpriseProblemLibrary = nextDynamic(
   () => import("@/components/enterprise/EnterpriseProblemLibrary").then((m) => m.EnterpriseProblemLibrary),
   { ssr: false, loading: SurfaceLoading }
 );
+const PqcAssessmentStudio = nextDynamic(
+  () => import("@/components/enterprise/pqc/PqcAssessmentStudio").then((m) => m.PqcAssessmentStudio),
+  { ssr: false, loading: SurfaceLoading }
+);
 const EnterpriseNewProjectModal = nextDynamic(
   () => import("@/components/enterprise/EnterpriseNewProjectModal").then((m) => m.EnterpriseNewProjectModal),
   { ssr: false }
@@ -130,6 +134,8 @@ function loadSavedState(): {
             ? "library"
             : parsed.surfaceMode === "deploy"
             ? "deploy"
+            : parsed.surfaceMode === "pqc"
+            ? "pqc"
             : "copilot",
       };
     }
@@ -1854,6 +1860,16 @@ export default function EnterpriseStudioPage() {
                 Back to Workbench
               </button>
             </div>
+          </div>
+        )}
+
+        {/* ── SURFACE 4: PQC Readiness Assessment & Migration Roadmap Studio ── */}
+        {surfaceMode === "pqc" && (
+          <div
+            style={{ width: "100%", minWidth: "100%", maxWidth: "100%", flexBasis: "100%", flexGrow: 0, flexShrink: 0 }}
+            className="h-full flex flex-col min-w-0 overflow-hidden"
+          >
+            <PqcAssessmentStudio isDark={isDark} isDemo={isDemoUser} />
           </div>
         )}
 

@@ -192,7 +192,7 @@ export interface EnterpriseChatMessage {
   isStreaming?: boolean;
 }
 
-export type SurfaceMode = "copilot" | "workbench" | "library" | "deploy";
+export type SurfaceMode = "copilot" | "workbench" | "library" | "deploy" | "pqc";
 
 /** Reference back to the Verified Industry Problem Library entry a project was opened from. */
 export interface LibraryReference {
