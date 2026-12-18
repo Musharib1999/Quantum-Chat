@@ -136,7 +136,7 @@ export function PqcAssessmentStudio({ isDark, isDemo = false }: PqcAssessmentStu
     try {
       const resp = await fetch("/api/enterprise/pqc/template");
       const data = await resp.json();
-      if (!resp.ok || !data.content_base64) throw new Error(data.error || "Template download failed");
+      if (!resp.ok || !data.content_base64) throw new Error(data.detail || data.error || `Template download failed (HTTP ${resp.status})`);
       const bin = atob(data.content_base64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -165,7 +165,7 @@ export function PqcAssessmentStudio({ isDark, isDemo = false }: PqcAssessmentStu
     try {
       const tplResp = await fetch("/api/enterprise/pqc/template");
       const tpl = await tplResp.json();
-      if (!tplResp.ok || !tpl.content_base64) throw new Error(tpl.error || "Could not load sample template");
+      if (!tplResp.ok || !tpl.content_base64) throw new Error(tpl.detail || tpl.error || `Could not load sample template (HTTP ${tplResp.status})`);
 
       const impResp = await fetch("/api/enterprise/pqc/import", {
         method: "POST",
